@@ -111,7 +111,7 @@ let curseFilterText = '';
 let latestScores = { modifiers: { for: 0, dex: 0 }, proficiencyBonus: 2 };
 let derivedValues = null;
 
-const createEmptyExtras = () => ({ sp: { k: '', ch: {} }, bg: { k: '', ch: {} }, dons: [], spl: [], auto: {}, mal: [], oh: {} });
+const createEmptyExtras = () => ({ sp: { k: '', ch: {} }, bg: { k: '', ch: {} }, dons: [], spl: [], auto: {}, mal: [], oh: {}, cm: {} });
 let extras = createEmptyExtras();
 
 function clearRenderCache() {
@@ -549,7 +549,7 @@ function applyDamageDefenseEffect(totals, effect, damageTypes, choices, source) 
 function createEffectTotals(level, proficiencyBonus) {
   return {
     level, proficiencyBonus,
-    caps: {}, abilityBonuses: {}, abilityMinimums: {}, savingThrowProficiencies: {}, skillProficiencies: {},
+    caps: {}, abilityBonuses: {}, abilityPenalties: {}, abilityMinimums: {}, savingThrowProficiencies: {}, skillProficiencies: {},
     initiativeBonus: 0, hitPointsPerLevel: 0, speedBonus: 0, armorClassBonus: 0,
     conditionalArmorClassBonuses: [], unarmoredBases: [],
     savingThrowBonus: 0, abilityCheckBonus: 0, spellAttackBonus: 0, spellSaveDcBonus: 0,
@@ -643,6 +643,17 @@ const EFFECT_APPLIERS = {
   },
   cab(totals, effect, target, choices, source) {
     totals.unarmoredBases.push({ source, base: effect.b || 10, abilities: effect.m || [], noShield: effect.noS, condition: effect.cond });
+  },
+  baisse(totals, effect, target, choices, source) {
+    const amount = effect.n || parseInt(choices[effect.amount]) || 0;
+    if (!target || !amount) return;
+    const penalty = totals.abilityPenalties[target] = totals.abilityPenalties[target] || { n: 0, protect: 0 };
+    penalty.n += amount;
+    penalty.protect = Math.max(penalty.protect, effect.protect || 0);
+    totals.lines.push([source, ABILITY_NAMES[target] + ' −' + amount]);
+  },
+  note(totals, effect, target, choices, source) {
+    totals.lines.push([source, effect.txt]);
   },
   rd: applyDamageDefenseEffect,
   imd: applyDamageDefenseEffect,
@@ -744,6 +755,7 @@ function computeEffects(level, proficiencyBonus) {
   applySubclassEffects(totals);
   applyMagicItemEffects(totals);
   applyClassFeatureEffects(totals);
+  applyDrawnCardEffects(totals);
   return totals;
 }
 
@@ -916,6 +928,261 @@ function renderMagicItemsCard(itemNames) {
   if (itemNames.length) setHtmlIfChanged($('#xOb'), '<ul class="xl">' + itemNames.map(itemEffectSummaryHtml).join('') + '</ul>');
 }
 
+const DECK_2014_ID = 'dmt2014';
+const DECK_2024_ID = 'tarot2024';
+const EXPANDED_DECK_ID = 'more';
+const DRAWN_CARDS_PART_TYPE = 'cartes-dnd-5e';
+const DRAWN_CARD_PREFIX = 'cm';
+const DAWN_TEMPORARY_HIT_POINTS = 10;
+const RENAMED_CARDS = { Clef: 'Clé', Parques: 'Destins', 'Traître': 'Voleur', Vizir: 'Sage', Artificiel: 'Créature artificielle' };
+const ALL_ABILITY_KEYS = ABILITIES.map(ability => ability.key);
+
+const abilityChoice = (id, label, abilities = ALL_ABILITY_KEYS) => ({ id, t: 'carac', lbl: label, opts: abilities });
+const skillChoice = (id, label, skills) => ({ id, t: 'comp', lbl: label, opts: skills });
+const listChoice = (id, label, options) => ({ id, lbl: label, opts: options });
+const intelligenceLossChoice = () => listChoice('perte', 'Perte tirée (1d4 + 1)', ['2', '3', '4', '5']);
+const raiseChosenAbility = (choiceId, bonus, cap) => ({ t: 'carac', c: choiceId, n: bonus, max: cap });
+const lowerAbility = (ability, amountChoiceId) => ({ t: 'baisse', v: ability, amount: amountChoiceId });
+const cardNote = text => ({ t: 'note', txt: text });
+const oneTimeUses = (label, count, withinOneYear) => ({ lbl: label, n: count, year: withinOneYear });
+const rolledUses = (label, die) => ({ lbl: label, roll: die });
+const raiseFixedAbility = (ability, bonus, cap) => [raiseAbility(ability, bonus, cap)];
+const elementalImmunities = () => ['acide', 'feu', 'foudre', 'froid', 'tonnerre'].map(damageType => [capitalized(damageType), [damageImmunity(damageType)]]);
+
+const CARD_EFFECTS_2014 = {
+  'Étoile': { choix: [abilityChoice('a', 'Caractéristique augmentée')], fx: [raiseChosenAbility('a', 2, 24)] },
+  'Euryale': { fx: [{ t: 'sv', n: -2 }] },
+  'Idiot': { choix: [intelligenceLossChoice()], fx: [lowerAbility('int', 'perte')] },
+  'Trône': { fx: [{ t: 'comp', v: 'Persuasion' }, { t: 'exp', v: 'Persuasion' }, cardNote('propriétaire d’une petite forteresse')] },
+  'Lune': { uses: rolledUses('Souhaits', 3) },
+  'Destins': { uses: oneTimeUses('Effacer un événement', 1) },
+  'Vizir': { uses: oneTimeUses('Question au Vizir', 1, true) },
+  'Balance': { fx: [cardNote('alignement inversé (à changer dans « Alignement »)')] },
+  'Flammes': { fx: [cardNote('un diable puissant est votre ennemi')] },
+  'Voleur': { fx: [cardNote('un PNJ inconnu vous est hostile')] },
+  'Chevalier': { fx: [cardNote('un guerrier de niveau 4 vous sert')] }
+};
+
+const CARD_EFFECTS_2024 = {
+  'Balance': {
+    choix: [abilityChoice('plus', 'Augmentée de 2'), abilityChoice('moins', 'Diminuée de 2')],
+    fx: [raiseChosenAbility('plus', 2, 22), { t: 'baisse', c: 'moins', n: 2, protect: 5 }]
+  },
+  'Étoile': { choix: [abilityChoice('a', 'Caractéristique augmentée')], fx: [raiseChosenAbility('a', 2, 24)] },
+  'Énigme': {
+    choix: [abilityChoice('a', 'Caractéristique diminuée', ['int', 'sag']), intelligenceLossChoice()],
+    fx: [{ t: 'baisse', c: 'a', amount: 'perte' }]
+  },
+  'Euryale': { fx: [{ t: 'sv', n: -2 }] },
+  'Comète': { choix: [listChoice('reussi', 'Ennemi désigné vaincu ?', ['Oui', 'Non'])], fx: [{ t: 'note', txt: 'avantage aux jets de sauvegarde contre la mort pendant 1 an', when: ['reussi', 'Oui'] }] },
+  'Lune': { uses: rolledUses('Souhaits', 3) },
+  'Destins': { uses: oneTimeUses('Effacer un événement', 1) },
+  'Sage': { uses: oneTimeUses('Question au Sage', 1, true) },
+  'Soleil': { fx: [cardNote(DAWN_TEMPORARY_HIT_POINTS + ' PV temporaires chaque aube (donnés au repos long)')], dawnTemporaryHitPoints: DAWN_TEMPORARY_HIT_POINTS },
+  'Trône': {
+    choix: [skillChoice('comp', 'Compétence', ['Histoire', 'Intimidation', 'Intuition', 'Persuasion'])],
+    fx: [{ t: 'comp', c: 'comp' }, { t: 'exp', c: 'comp' }, cardNote('propriétaire d’une petite forteresse')]
+  },
+  'Flammes': { fx: [cardNote('un diable puissant est votre ennemi')] },
+  'Voleur': { fx: [cardNote('un PNJ inconnu vous est hostile')] },
+  'Chevalier': { fx: [cardNote('un chevalier vous sert')] }
+};
+
+const CARD_EFFECTS_EXPANDED = {
+  'Aberration': { fx: [cardNote('télépathie 27 m')] },
+  'Arbre': { fx: [{ t: 'cab', b: 15, cond: 'sans armure' }, { t: 'vd', v: ['feu'] }] },
+  'Bouclier': { versions: [['Armure magique reçue', []], ['Aucune armure maîtrisée : CA 12 + Dex', [{ t: 'cab', b: 12, cond: 'sans armure' }]]] },
+  'Caverne': { fx: [cardNote('vitesse d’escalade égale à la vitesse au sol, marche sur les murs et plafonds')] },
+  'Céleste': { fx: [cardNote('vitesse de vol 9 m')] },
+  'Chemin': { fx: [{ t: 'vit', n: 3 }] },
+  'Élémentaire': { versions: elementalImmunities() },
+  'Expert': { fx: raiseFixedAbility('dex', 2, 22) },
+  'Géant': { fx: [cardNote('PV max +20 (à ajouter au maximum)')] },
+  'Guerrier': { fx: raiseFixedAbility('for', 2, 22) },
+  'Lance': { fx: ALL_ABILITY_KEYS.map(ability => raiseAbility(ability, 1, 20)) },
+  'Livre': { fx: [cardNote('1d6 + 2 langues apprises (à cocher dans « Langues »)')] },
+  'Mage': { fx: raiseFixedAbility('int', 2, 22) },
+  'Navire': {
+    choix: [skillChoice('c1', '1re compétence'), skillChoice('c2', '2e compétence'), skillChoice('c3', '3e compétence')],
+    fx: [{ t: 'comp', c: 'c1' }, { t: 'comp', c: 'c2' }, { t: 'comp', c: 'c3' }]
+  },
+  'Plan': { uses: oneTimeUses('Localiser une cible', 1, true) },
+  'Plante': { fx: [{ t: 'res', id: 'plantes', nom: 'Communication avec les plantes', max: 1, repos: 'Repos long' }] },
+  'Pont': { uses: rolledUses('Arrêt du temps', 3) },
+  'Porte': { uses: rolledUses('Portail', 4) },
+  'Prêtre': { fx: raiseFixedAbility('sag', 2, 22) },
+  'Puits': { fx: [cardNote('3 sorts mineurs de n’importe quelle liste (à ajouter au grimoire)')] },
+  'Taverne': { fx: raiseFixedAbility('cha', 2, 22) },
+  'Temple': { uses: oneTimeUses('Intervention divine', 1), fx: [cardNote('si vous mourez sans l’avoir utilisée : résurrection')] },
+  'Tombeau': { uses: oneTimeUses('Résurrection suprême', 1, true) },
+  'Mort-vivant': { fx: [cardNote('un revenant vous traque pendant 1 an')] },
+  'Dragon': { fx: [cardNote('un dragonnet loyal vous accompagne')] },
+  'Créature artificielle': { fx: [cardNote('un homoncule vous sert')] }
+};
+
+const CARD_EFFECTS_BY_DECK = { [DECK_2014_ID]: CARD_EFFECTS_2014, [DECK_2024_ID]: CARD_EFFECTS_2024, [EXPANDED_DECK_ID]: CARD_EFFECTS_EXPANDED };
+
+let cardDecks = [];
+
+function drawnCards() {
+  const part = Persos.part('cartes');
+  const draws = part && part.data && Array.isArray(part.data.tirages) ? part.data.tirages : [];
+  return draws.filter(draw => draw && draw.n).map((draw, index) => ({ ...draw, n: currentCardName(draw), index, key: drawKey(draw, index) }));
+}
+
+const currentCardName = draw => draw.d !== DECK_2014_ID && RENAMED_CARDS[draw.n] ? RENAMED_CARDS[draw.n] : draw.n;
+const drawKey = (draw, index) => DRAWN_CARD_PREFIX + (draw.t ? String(draw.t).replace(/\W/g, '') : 'i' + index);
+const findDeck = deckId => cardDecks.find(deck => deck.id === deckId);
+const cardInDeck = (deckId, name) => ((findDeck(deckId) || {}).cartes || []).find(card => card.n === name);
+const cardSource = draw => 'Carte « ' + draw.n + ' »';
+
+function cardDefinition(draw) {
+  return cardInDeck(draw.d, draw.n) || (draw.d === EXPANDED_DECK_ID ? cardInDeck(DECK_2024_ID, draw.n) : null);
+}
+
+function cardEffects(draw) {
+  const deckEffects = CARD_EFFECTS_BY_DECK[draw.d] || {};
+  if (deckEffects[draw.n]) return deckEffects[draw.n];
+  return draw.d === EXPANDED_DECK_ID ? CARD_EFFECTS_2024[draw.n] || null : null;
+}
+
+function drawChoices(draw) {
+  extras.cm[draw.key] = extras.cm[draw.key] || {};
+  return extras.cm[draw.key];
+}
+
+function cardVersionChoice(effects) {
+  return listChoice('version', 'Résultat', effects.versions.map(([label]) => label));
+}
+
+function cardUsesChoice(uses) {
+  return listChoice('jet', 'Résultat du 1d' + uses.roll, Array.from({ length: uses.roll }, (unused, index) => String(index + 1)));
+}
+
+function cardChoiceList(effects) {
+  const choices = (effects.choix || []).slice();
+  if (effects.versions) choices.push(cardVersionChoice(effects));
+  if (effects.uses && effects.uses.roll) choices.push(cardUsesChoice(effects.uses));
+  return choices;
+}
+
+function isEffectActive(effect, choices) {
+  return !effect.when || choices[effect.when[0]] === effect.when[1];
+}
+
+function activeCardEffects(effects, choices) {
+  const chosenVersion = effects.versions ? effects.versions.find(([label]) => label === choices.version) : null;
+  return (effects.fx || []).concat(chosenVersion ? chosenVersion[1] : []).filter(effect => isEffectActive(effect, choices));
+}
+
+function applyDrawnCardEffects(totals) {
+  drawnCards().forEach(draw => {
+    const effects = cardEffects(draw);
+    if (!effects) return;
+    const choices = drawChoices(draw);
+    applyEffects(totals, activeCardEffects(effects, choices), choices, cardSource(draw), draw.key + '_');
+  });
+}
+
+function dawnTemporaryHitPoints() {
+  return drawnCards().reduce((best, draw) => Math.max(best, (cardEffects(draw) || {}).dawnTemporaryHitPoints || 0), 0);
+}
+
+function cardUsesCount(uses, choices) {
+  return uses.roll ? parseInt(choices.jet) || 0 : uses.n;
+}
+
+function oneYearAfter(isoDate) {
+  const date = new Date(isoDate);
+  date.setFullYear(date.getFullYear() + 1);
+  return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function cardUsesHtml(draw, uses, choices) {
+  const count = cardUsesCount(uses, choices);
+  if (!count) return `<p class="xh">Indiquez le résultat du dé pour suivre les utilisations.</p>`;
+  const deadline = uses.year && draw.t ? 'à utiliser avant le ' + oneYearAfter(draw.t) : 'ne se recharge pas';
+  const boxes = `<span class="bx">${trackingCheckboxesHtml(draw.key + '_u', count, uses.lbl)}</span>`;
+  return resourceCardHtml('#7a4fc4', uses.lbl, boxes, 'Cochez chaque utilisation · ' + deadline);
+}
+
+function drawDetails(draw) {
+  const deck = findDeck(draw.d);
+  const date = draw.t ? new Date(draw.t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  return [deck ? deck.titre : '', date].filter(Boolean).join(' · ');
+}
+
+function cardStatusHtml(effects) {
+  if (effects) return '';
+  return '<p class="xh">Effet ponctuel ou à gérer avec le MD : rien à appliquer sur la fiche.</p>';
+}
+
+function drawnCardHtml(draw, pools) {
+  const card = cardDefinition(draw);
+  const effects = cardEffects(draw);
+  const choices = drawChoices(draw);
+  const choiceList = effects ? cardChoiceList(effects) : [];
+  const note = draw.note ? `<p class="xh">Note : ${escapeHtml(draw.note)}</p>` : '';
+  return `<div class="don" style="--c:#b8860b"><div class="dh"><b>${escapeHtml(draw.n)}</b><span>${escapeHtml(drawDetails(draw))}</span><button type="button" class="noprint" data-cmdel="${draw.index}">Retirer</button></div>`
+    + (card ? `<p>${card.t}</p>` : '') + note
+    + (choiceList.length ? `<div class="chs">${choiceFieldsHtml(draw.key, choiceList, choices)}</div>` : '')
+    + (effects && effects.uses ? cardUsesHtml(draw, effects.uses, choices) : '')
+    + poolsWithPrefix(pools, draw.key + '_') + cardStatusHtml(effects) + '</div>';
+}
+
+function cardOptionsHtml() {
+  return '<option value="">Ajouter une carte tirée…</option>' + cardDecks.map(deck => `<optgroup label="${escapeHtml(deck.titre)}">${deck.cartes.map(card => `<option value="${escapeHtml(deck.id + '|' + card.n)}">${escapeHtml(card.n)}</option>`).join('')}</optgroup>`).join('');
+}
+
+function fillCardSelect() {
+  if ($('#cmSel').options.length <= 1) $('#cmSel').innerHTML = cardOptionsHtml();
+}
+
+function renderDrawnCardsCard(pools) {
+  const draws = drawnCards();
+  $('#xCmC').classList.toggle('noprint', !draws.length);
+  if (cardDecks.length) fillCardSelect();
+  setHtmlIfChanged($('#xCm'), draws.map(draw => drawnCardHtml(draw, pools)).join('') || '<p class="xh">Aucune carte tirée. Ajoutez-en avec la liste ci-dessus ou depuis la page des cartes.</p>');
+  return draws.length > 0;
+}
+
+function emptyDrawnCardsPart() {
+  return { version: 1, type: DRAWN_CARDS_PART_TYPE, data: { tirages: [] } };
+}
+
+function editDrawnCards(modify) {
+  Persos.edit(character => {
+    if (!character.cartes || !character.cartes.data || !Array.isArray(character.cartes.data.tirages)) character.cartes = emptyDrawnCardsPart();
+    modify(character.cartes.data.tirages);
+  });
+}
+
+function addSelectedCard() {
+  const [deckId, name] = $('#cmSel').value.split('|');
+  if (!name) return;
+  editDrawnCards(draws => draws.push({ d: deckId, n: name, t: new Date().toISOString(), note: '' }));
+  $('#cmSel').value = '';
+  afterDrawnCardsChanged();
+  showSheetMessage('Carte « ' + name + ' » ajoutée');
+}
+
+function handleCardRemoveClick(event) {
+  const index = event.target.dataset && event.target.dataset.cmdel;
+  if (index === undefined) return;
+  const draw = drawnCards().find(entry => String(entry.index) === index);
+  if (!draw) return;
+  editDrawnCards(draws => draws.splice(draw.index, 1));
+  delete extras.cm[draw.key];
+  forgetResourcesWithPrefix(draw.key + '_');
+  afterDrawnCardsChanged();
+}
+
+function afterDrawnCardsChanged() {
+  clearRenderCache();
+  recalculateSheet();
+  autosave();
+}
+
 function finalSpeed(effects) {
   if (effects.species) return effects.species.data.vit + effects.speedBonus;
   return effects.speedBonus ? DEFAULT_SPEED_METERS + effects.speedBonus : null;
@@ -926,7 +1193,7 @@ function renderAppliedEffectsCard(effects, abilityTotals) {
   let rows = effects.lines.map(([source, description]) => effectRow(escapeHtml(source), escapeHtml(description))).join('');
   const speed = finalSpeed(effects);
   if (speed != null) rows += effectRow('Vitesse', frenchDecimal(speed) + ' m');
-  const changedAbilities = ABILITIES.filter(({ key }) => effects.abilityBonuses[key] || effects.abilityMinimums[key]).map(({ key }) => `${ABILITY_NAMES[key]} ${abilityTotals[key]}`).join(', ');
+  const changedAbilities = ABILITIES.filter(({ key }) => effects.abilityBonuses[key] || effects.abilityPenalties[key] || effects.abilityMinimums[key]).map(({ key }) => `${ABILITY_NAMES[key]} ${abilityTotals[key]}`).join(', ');
   if (changedAbilities) rows += effectRow('Caractéristiques finales', escapeHtml(changedAbilities));
   setHtmlIfChanged($('#xFx'), rows
     ? `<div class="fxs">${rows}</div><p class="xh">Les bonus de caractéristique, d’initiative, de CA, de sauvegarde, de sorts (objets harmonisés compris) et les maîtrises sont déjà appliqués à la fiche (cases cochées automatiquement). Ajoutez vous-même les PV maximum supplémentaires.</p>`
@@ -947,8 +1214,9 @@ function renderExtras(effects, level, proficiencyBonus, modifiers, abilityTotals
   renderClassFeaturesPage(effects.characterClass, level);
   renderFeatsCard(pools);
   renderMagicItemsCard(itemNames);
+  const hasDrawnCards = renderDrawnCardsCard(pools);
   renderAppliedEffectsCard(effects, abilityTotals);
-  $('#pg3').classList.toggle('empty', !effects.species && !extras.dons.length && !subclass && !background && !itemNames.length);
+  $('#pg3').classList.toggle('empty', !effects.species && !extras.dons.length && !subclass && !background && !itemNames.length && !hasDrawnCards);
 }
 
 function curseRowHtml(curse, chosenCurses, limitReached, filter) {
@@ -1260,6 +1528,11 @@ function handleLanguageToggle(event) {
   autosave();
 }
 
+function loweredScore(score, penalty) {
+  if (!penalty || score <= penalty.protect) return score;
+  return Math.max(1, score - penalty.n);
+}
+
 function computeAbilityScores(effects) {
   const totals = {};
   const modifiers = {};
@@ -1267,6 +1540,7 @@ function computeAbilityScores(effects) {
   ABILITIES.forEach(({ key }) => {
     const base = parseInt(fieldValue('ab_' + key)) || 10;
     let total = effects.abilityBonuses[key] ? Math.max(base, Math.min(effects.caps[key] || DEFAULT_ABILITY_CAP, base + effects.abilityBonuses[key])) : base;
+    total = loweredScore(total, effects.abilityPenalties[key]);
     if (effects.abilityMinimums[key]) total = Math.max(total, effects.abilityMinimums[key]);
     bases[key] = base;
     totals[key] = total;
@@ -1464,6 +1738,7 @@ function restoreExtras(savedExtras) {
   restored.mal = Array.isArray(saved.mal) ? saved.mal.filter(name => typeof name === 'string') : [];
   if (!restored.sp.ch) restored.sp.ch = {};
   restored.oh = isObject(saved.oh) ? saved.oh : {};
+  restored.cm = isObject(saved.cm) ? saved.cm : {};
   return restored;
 }
 
@@ -1931,7 +2206,7 @@ function takeShortRestAsLongRest(itemNames) {
 function applyLongRest(doneMessage) {
   const maximumHitPoints = parseInt(fieldValue('pvmax'));
   if (!isNaN(maximumHitPoints)) setFieldAndNotify('pv', maximumHitPoints);
-  setFieldAndNotify('pvtemp', '');
+  setFieldAndNotify('pvtemp', dawnTemporaryHitPoints() || '');
   clearDeathSaves();
   clearActiveStates();
   setFieldAndNotify('dvrest', hitDiceInfo().total);
@@ -2241,6 +2516,7 @@ function choiceStoreFor(path) {
   if (path === 'sp') return extras.sp.ch;
   if (path === 'bg') return extras.bg.ch;
   if (path === 'oh') return extras.oh;
+  if (path.startsWith(DRAWN_CARD_PREFIX)) return extras.cm[path] = extras.cm[path] || {};
   return (extras.dons.find(takenFeat => 'd' + takenFeat.u === path) || {}).ch;
 }
 
@@ -2459,7 +2735,8 @@ const SHEET_DATA_FILES = {
   classFeatures: 'assets/json/vf/capacites.json',
   backgrounds: 'assets/json/vf/historiques.json',
   equipment: 'assets/json/vf/equipement.json',
-  magicItems: 'assets/json/vf/objets.json'
+  magicItems: 'assets/json/vf/objets.json',
+  cards: 'assets/json/vf/cartes.json'
 };
 
 async function loadSheetData() {
@@ -2475,6 +2752,7 @@ function fillSelectWithNames(selector, placeholder, names) {
 function storeSheetData(loaded) {
   if (loaded.equipment) equipmentData = loaded.equipment;
   if (loaded.magicItems) magicItemData = loaded.magicItems;
+  if (loaded.cards) cardDecks = loaded.cards;
   if (loaded.backgrounds) {
     backgroundData = loaded.backgrounds;
     fillSelectWithNames('#bgsel', '—', Object.keys(backgroundData));
@@ -2526,6 +2804,8 @@ $('#bPrint').onclick = () => window.print();
 $('#bDonNew').onclick = () => editCustomFeat(null);
 document.addEventListener('click', handleCustomFeatEditClick);
 $('#bDon').onclick = addSelectedFeat;
+$('#bCm').onclick = addSelectedCard;
+document.addEventListener('click', handleCardRemoveClick);
 document.addEventListener('click', handleFeatRemoveClick);
 $('#bReset').onclick = clearSheet;
 startSheetPage();
