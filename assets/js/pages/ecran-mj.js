@@ -37,7 +37,15 @@ const REST_RULES = [['Repos court', '1 h : dépenser des dés de vie'], ['Repos 
   ['Marche forcée', 'au-delà de 8 h : sauvegarde de Con DD 10 + 1 par heure ou épuisement'], ['Nourriture et eau', '500 g et 4 l par jour']];
 
 const MAX_PRINTED_PAGES = 4;
-const EMPTY_SCREEN_STATE = { lvl: 0, np: 0, pages: 1, tir: null };
+const PAGE_CONTENT_SIZE_MM = { portrait: [196, 283], paysage: [283, 196] };
+const PAGE_HEIGHT_SAFETY = 0.92;
+const COLUMN_GAP_PX = 6;
+const COLUMN_CHOICES = [2, 3, 4];
+const MIN_COLUMN_WIDTH_PX = 200;
+const FONT_SIZE_RANGE_PX = [6, 24];
+const MIN_CHARACTERS_PER_LINE = 30;
+const FONT_SEARCH_STEPS = 9;
+const EMPTY_SCREEN_STATE = { lvl: 0, np: 0, pages: 1, orientation: 'portrait', masques: [], tir: null };
 let screenState = Object.assign({}, EMPTY_SCREEN_STATE);
 
 const formatNumber = number => number.toLocaleString('fr-FR');
@@ -115,7 +123,16 @@ function drawEncountersWhenBestiaryLoaded() {
   if (Monstres.all().length) drawEncounters();
 }
 
-const panelHtml = (title, color, body, note) => `<section class="panel box" style="--k:${color}"><h2>${escapeHtml(title)}</h2>${note ? '<p>' + escapeHtml(note) + '</p>' : ''}${body}</section>`;
+const isPrinted = title => !screenState.masques.includes(title);
+
+function printToggleHtml(title) {
+  return `<label class="garder" title="Imprimer ce module"><input type="checkbox" data-module="${escapeHtml(title)}"${isPrinted(title) ? ' checked' : ''}> imprimer</label>`;
+}
+
+function panelHtml(title, color, body, note) {
+  const hiddenClass = isPrinted(title) ? '' : ' off';
+  return `<section class="panel box${hiddenClass}" style="--k:${color}"><h2>${escapeHtml(title)}${printToggleHtml(title)}</h2>${note ? '<p>' + escapeHtml(note) + '</p>' : ''}${body}</section>`;
+}
 
 function tableHtml(columns, rows, numericColumns = []) {
   const cellClass = index => numericColumns.includes(index) ? ' class="n"' : '';
@@ -179,27 +196,6 @@ function showOnlyForGameMaster(isGameMaster) {
   $('#bPrint').hidden = !isGameMaster;
 }
 
-const sumOf = numbers => numbers.reduce((total, number) => total + number, 0);
-
-function lightestSplit(weights, sheetCount) {
-  if (sheetCount === 1) return { heaviest: sumOf(weights), sizes: [weights.length] };
-  let best = null;
-  for (let firstSize = 1; firstSize <= weights.length - sheetCount + 1; firstSize++) {
-    const rest = lightestSplit(weights.slice(firstSize), sheetCount - 1);
-    const heaviest = Math.max(sumOf(weights.slice(0, firstSize)), rest.heaviest);
-    if (!best || heaviest < best.heaviest) best = { heaviest, sizes: [firstSize, ...rest.sizes] };
-  }
-  return best;
-}
-
-function splitIntoBalancedSheets(panels, weights, sheetCount) {
-  const { sizes } = lightestSplit(weights, Math.min(sheetCount, panels.length));
-  let start = 0;
-  return sizes.map(size => panels.slice(start, start += size));
-}
-
-const sheetsHtml = sheets => sheets.map(sheet => `<div class="feuille">${sheet.join('')}</div>`).join('');
-
 function screenPanelsHtml(level, players) {
   return [
     panelHtml('Le groupe', '#2f6fd0', partyPanelBody(partyMembers())),
@@ -209,13 +205,66 @@ function screenPanelsHtml(level, players) {
   ];
 }
 
-const renderedPanelHeights = () => $$('#ecran .box').map(panel => panel.offsetHeight);
+function renderPanels() {
+  $('#ecran').dataset.orientation = screenState.orientation;
+  $('#ecran').innerHTML = screenPanelsHtml(partyLevel(), playerCount()).join('');
+}
 
-function renderSheets() {
-  const panels = screenPanelsHtml(partyLevel(), playerCount());
-  $('#ecran').dataset.pages = screenState.pages;
-  $('#ecran').innerHTML = sheetsHtml([panels]);
-  if (screenState.pages > 1) $('#ecran').innerHTML = sheetsHtml(splitIntoBalancedSheets(panels, renderedPanelHeights(), screenState.pages));
+const millimetresToPixels = millimetres => millimetres * 96 / 25.4;
+
+function setScreenVariables(variables) {
+  Object.entries(variables).forEach(([name, value]) => $('#ecran').style.setProperty(name, value));
+}
+
+function clearScreenVariables() {
+  $('#ecran').removeAttribute('style');
+}
+
+function pagesNeeded(columns, fontSize, pageSize) {
+  const columnWidth = (pageSize.width - COLUMN_GAP_PX * (columns - 1)) / columns;
+  setScreenVariables({ '--col-w': columnWidth + 'px', '--fs': fontSize + 'px' });
+  return Math.ceil($('#ecran').scrollHeight / (pageSize.height * columns));
+}
+
+function largestFittingFontSize(columns, pages, pageSize) {
+  let [smallest, largest] = FONT_SIZE_RANGE_PX;
+  for (let step = 0; step < FONT_SEARCH_STEPS; step++) {
+    const middle = (smallest + largest) / 2;
+    if (pagesNeeded(columns, middle, pageSize) <= pages) smallest = middle;
+    else largest = middle;
+  }
+  return smallest;
+}
+
+function readabilityScore(layout, pageSize) {
+  const charactersPerLine = pageSize.width / layout.columns / (layout.fontSize * 0.5);
+  return Math.min(1, charactersPerLine / MIN_CHARACTERS_PER_LINE) * layout.fontSize;
+}
+
+function bestPrintLayout(pageSize, pages) {
+  const possibleColumns = COLUMN_CHOICES.filter(columns => pageSize.width / columns >= MIN_COLUMN_WIDTH_PX);
+  return possibleColumns
+    .map(columns => ({ columns, fontSize: largestFittingFontSize(columns, pages, pageSize) }))
+    .reduce((best, layout) => readabilityScore(layout, pageSize) > readabilityScore(best, pageSize) ? layout : best);
+}
+
+function printablePageSize() {
+  const [widthMm, heightMm] = PAGE_CONTENT_SIZE_MM[screenState.orientation];
+  return { width: millimetresToPixels(widthMm), height: millimetresToPixels(heightMm) * PAGE_HEIGHT_SAFETY };
+}
+
+function fitPrintLayout() {
+  document.body.classList.add('imprime');
+  $('#ecran').classList.add('mesure');
+  const layout = bestPrintLayout(printablePageSize(), screenState.pages);
+  $('#ecran').classList.remove('mesure');
+  clearScreenVariables();
+  setScreenVariables({ '--cols': layout.columns, '--fs': layout.fontSize + 'px' });
+}
+
+function leavePrintLayout() {
+  document.body.classList.remove('imprime');
+  clearScreenVariables();
 }
 
 function renderScreen() {
@@ -225,7 +274,8 @@ function renderScreen() {
   $('#sLvl').innerHTML = numberOptionsHtml(20, partyLevel());
   $('#sNp').innerHTML = numberOptionsHtml(8, playerCount());
   $('#sPages').innerHTML = numberOptionsHtml(MAX_PRINTED_PAGES, screenState.pages);
-  renderSheets();
+  $('#sOrientation').value = screenState.orientation;
+  renderPanels();
 }
 
 function changeScreenSetting(key, value) {
@@ -236,10 +286,18 @@ function changeScreenSetting(key, value) {
   drawEncountersWhenBestiaryLoaded();
 }
 
-function changePrintedPages(pages) {
-  screenState.pages = pages;
+function changePrintSetting(key, value) {
+  screenState[key] = value;
   Persos.save();
-  renderSheets();
+  renderPanels();
+}
+
+function togglePrintedModule(checkbox) {
+  const title = checkbox.dataset.module;
+  screenState.masques = screenState.masques.filter(hiddenTitle => hiddenTitle !== title);
+  if (!checkbox.checked) screenState.masques.push(title);
+  checkbox.closest('.box').classList.toggle('off', !checkbox.checked);
+  Persos.save();
 }
 
 function loadEncountersForGameMaster() {
@@ -250,13 +308,18 @@ function loadEncountersForGameMaster() {
 
 function applySavedScreen(savedState) {
   screenState = Object.assign({}, EMPTY_SCREEN_STATE, savedState || {});
+  screenState.masques = [...screenState.masques];
   renderScreen();
   if (Monstres.estMJ()) loadEncountersForGameMaster();
 }
 
 $('#sLvl').onchange = event => changeScreenSetting('lvl', +event.target.value);
 $('#sNp').onchange = event => changeScreenSetting('np', +event.target.value);
-$('#sPages').onchange = event => changePrintedPages(+event.target.value);
+$('#sPages').onchange = event => changePrintSetting('pages', +event.target.value);
+$('#sOrientation').onchange = event => changePrintSetting('orientation', event.target.value);
+$('#ecran').onchange = event => { if (event.target.dataset.module) togglePrintedModule(event.target); };
+window.addEventListener('beforeprint', fitPrintLayout);
+window.addEventListener('afterprint', leavePrintLayout);
 $('#bTir').onclick = drawEncountersWhenBestiaryLoaded;
 $('#bPrint').onclick = () => window.print();
 Persos.init({ gameMaster: true, part: 'ecranmj', mount: $('#persos'), msg: showMessage, collect: () => screenState, apply: applySavedScreen, onName: () => applySavedScreen(screenState) });

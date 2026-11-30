@@ -1,4 +1,6 @@
-@page{size:A4 landscape;margin:7mm}
+@page{size:A4 portrait;margin:7mm}
+@page paysage{size:A4 landscape;margin:7mm}
+@page portrait{size:A4 portrait;margin:7mm}
 .wrap{max-width:1300px;margin:16px auto;padding:0 12px}
 .intro{padding:14px 20px 16px;font-size:14px;line-height:1.5}
 .intro h1{margin:0 0 4px;font:italic 700 26px var(--serif);color:#2a3170}
@@ -8,9 +10,8 @@
 .ctl select{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff}
 .ctl button{padding:8px 14px;border:0;border-radius:7px;background:#7a4fc4;color:#fff;font-weight:600;cursor:pointer}
 .ecran{columns:3 330px;column-gap:12px;margin-top:14px}
-.feuille{display:contents}
 .box{break-inside:avoid;margin:0 0 12px;padding:0 0 8px;overflow:hidden;display:inline-block;width:100%}
-.box>h2{margin:0;padding:6px 12px;background:var(--k,#2a3170);color:#fff;font:italic 700 16px var(--serif)}
+.box>h2{display:flex;align-items:center;gap:8px;margin:0;padding:6px 12px;background:var(--k,#2a3170);color:#fff;font:italic 700 16px var(--serif)}
 .box>p{margin:6px 12px 0;font-size:12px;color:var(--soft);line-height:1.4}
 .box table{width:calc(100% - 16px);margin:6px 8px 0;border-collapse:collapse;font-size:12.5px}
 .box th,.box td{padding:3px 5px;border-bottom:1px solid #e4e6f2;text-align:left;vertical-align:top}
@@ -22,6 +23,8 @@
 .box dt::after{content:' : '}
 .box dd{display:inline;margin:0}
 .box dd::after{content:'';display:block;margin-bottom:3px}
+.garder{margin-left:auto;display:flex;align-items:center;gap:4px;font:600 11px var(--sans,system-ui);color:#fff;cursor:pointer;white-space:nowrap}
+.box.off{opacity:.45}
 .vide{margin:6px 12px 0;color:var(--soft);font-size:12.5px}
 .renc{margin:6px 12px 0;padding:5px 0 6px;border-bottom:1px solid #e4e6f2;font-size:12.5px}
 .renc:last-child{border-bottom:0}
@@ -41,25 +44,22 @@
 @media print{
  .intro,#persos{display:none!important}
  .wrap{max-width:none;margin:0;padding:0}
- .panel{box-shadow:none;border-radius:0;border-top-width:2px}
- .ecran{--cols:4;--fs:9.5px;--fs-small:8.5px;--fs-title:13px;--gap:5px;columns:auto;margin:0}
- .ecran[data-pages="2"]{--cols:3;--fs:15.5px;--fs-small:13.5px;--fs-title:19px;--gap:9px}
- .ecran[data-pages="3"]{--cols:3;--fs:18px;--fs-small:16px;--fs-title:22px;--gap:10px}
- .ecran[data-pages="4"]{--cols:2;--fs:21px;--fs-small:18px;--fs-title:25px;--gap:12px}
- .feuille{display:block;columns:var(--cols);column-gap:6px;break-after:page}
- .feuille:last-child{break-after:auto}
- .ecran:not([data-pages="1"]) .box{display:block}
- .ecran:not([data-pages="1"]) .box:has(dl){break-inside:auto}
- .box>h2,.renc b.t{break-after:avoid}
- .box tr{break-inside:avoid}
- .box{margin:0 0 var(--gap);padding-bottom:3px;border:1px solid #c9cce0}
- .box>h2{padding:2px 6px;font-size:var(--fs-title);-webkit-print-color-adjust:exact;print-color-adjust:exact}
- .box>p{margin:2px 6px 0;font-size:var(--fs);line-height:1.25}
- .box table{width:calc(100% - 8px);margin:2px 4px 0;font-size:var(--fs)}
- .box th,.box td{padding:1px 2px}
- .box th{font-size:var(--fs-small)}
- .box dl{margin:2px 6px 0;font-size:var(--fs);line-height:1.25}
- .box dd::after{margin-bottom:1px}
- .vide,.renc{margin:2px 6px 0;font-size:var(--fs);padding:2px 0}
- .renc b.t{font-size:var(--fs-small);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.ecran[data-orientation="paysage"]{page:paysage}
+.ecran[data-orientation="portrait"]{page:portrait}
+.imprime .ecran{--cols:3;--fs:10px;columns:var(--cols);column-gap:6px;column-fill:auto;margin:0}
+.imprime .ecran.mesure{width:var(--col-w);columns:1}
+.imprime .panel{box-shadow:none;border-radius:0;border-top-width:2px}
+.imprime .box{display:block;break-inside:auto;margin:0 0 calc(var(--fs) * .5);padding-bottom:3px;border:1px solid #c9cce0}
+.imprime .box.off,.imprime .garder{display:none}
+.imprime .box>h2{padding:2px 6px;font-size:calc(var(--fs) * 1.35);break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.imprime .box>p{margin:2px 6px 0;font-size:var(--fs);line-height:1.25}
+.imprime .box table{width:calc(100% - 8px);margin:2px 4px 0;font-size:var(--fs)}
+.imprime .box tr{break-inside:avoid}
+.imprime .box th,.imprime .box td{padding:1px 2px}
+.imprime .box th{font-size:calc(var(--fs) * .9)}
+.imprime .box dl{margin:2px 6px 0;font-size:var(--fs);line-height:1.25}
+.imprime .box dd::after{margin-bottom:1px}
+.imprime .vide,.imprime .renc{margin:2px 6px 0;font-size:var(--fs);padding:2px 0}
+.imprime .renc{break-inside:avoid}
+.imprime .renc b.t{font-size:calc(var(--fs) * .9);break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
