@@ -10,6 +10,7 @@ const NO_SUBCLASS = '';
 let selectedCategory = 'classique';
 let openedCharacterId = null;
 let subclassesByClass = {};
+let classFeaturesByClass = {};
 
 function campaignCharacters() {
   return Campagnes.current().pnjs;
@@ -169,7 +170,7 @@ function selectedSheetLevel() {
 function generateSheetForOpenedCharacter() {
   const character = openedCharacter();
   if (!character) return;
-  character.fiche = GenerateurFiche.generate($('#classe').value, selectedSheetLevel(), chosenSubclass());
+  character.fiche = GenerateurFiche.generate($('#classe').value, selectedSheetLevel(), chosenSubclass(), classFeaturesByClass[$('#classe').value]);
   saveAndRefreshList();
   renderSheet(character);
 }
@@ -282,9 +283,10 @@ async function loadNameGenerator() {
 
 async function loadSubclasses() {
   try {
-    subclassesByClass = await fetchJson('assets/json/vf/sousclasses.json');
+    [subclassesByClass, classFeaturesByClass] = await Promise.all([fetchJson('assets/json/vf/sousclasses.json'), fetchJson('assets/json/vf/capacites.json')]);
   } catch (error) {
     subclassesByClass = {};
+    classFeaturesByClass = {};
   }
   refreshSubclassSelect();
   renderEditor();

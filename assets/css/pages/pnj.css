@@ -68,3 +68,4 @@
 .fp-apt summary small{color:var(--soft);font-size:11.5px}
 .fp-apt p{margin:0;padding:0 10px 8px;font-size:13.5px}
 @media screen and (max-width:700px){.fgen{grid-template-columns:1fr}}
+.fp-groupe{margin:10px 0 2px!important;border-bottom:1px solid var(--line)}

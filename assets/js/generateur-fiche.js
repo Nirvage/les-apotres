@@ -8,7 +8,6 @@ const EXTRA_ATTACK_LEVELS = [5];
 const SUBCLASS_LEVEL = 3;
 const FULL_CASTER_SLOTS = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
 const PACT_SLOTS = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];
-const RAGES_BY_LEVEL = [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6];
 const MARTIAL_ARTS_DIE_BY_TIER = [[17, 12], [11, 10], [5, 8], [1, 6]];
 const FIGHTER_ATTACKS_BY_LEVEL = [[20, 4], [11, 3], [5, 2], [1, 1]];
 
@@ -35,13 +34,13 @@ const CLASSES = [
   { nom: 'Roublard', de: 8, priorites: ['dex', 'int', 'con', 'cha', 'sag', 'for'], sauvegardes: ['dex', 'int'], armure: 'cuir', arme: { nom: 'Rapière', de: '1d8', type: 'perforants', carac: 'dex' }, competences: ['Acrobaties', 'Athlétisme', 'Discrétion', 'Escamotage', 'Intimidation', 'Intuition', 'Investigation', 'Perception', 'Persuasion', 'Représentation', 'Supercherie'], nbCompetences: 4 }
 ];
 
-const CLASS_FEATURES = {
-  Barbare: level => ['Rage : ' + RAGES_BY_LEVEL[level - 1] + ' par repos long, +' + (level >= 16 ? 4 : level >= 9 ? 3 : 2) + ' aux dégâts', 'Défense sans armure'],
-  Guerrier: level => ['Second souffle', level >= 2 ? 'Fougue (action supplémentaire)' : ''],
-  Moine: level => [level >= 2 ? 'Points de crédo : ' + level : '', 'Défense sans armure'],
-  Paladin: level => ['Imposition des mains : ' + level * 5 + ' PV', level >= 2 ? 'Châtiment divin' : ''],
-  Roublard: level => ['Attaque sournoise : ' + Math.ceil(level / 2) + 'd6', level >= 2 ? 'Ruse (action bonus)' : '']
-};
+const SKIPPED_FEATURE_NAMES = new Set(['Sous-classe', 'Don d\'amélioration de caractéristiques', 'Amélioration de caractéristiques', 'Faveur épique', 'Incantation']);
+const FEATURE_GROUPS = [
+  { type: 'reaction', titre: 'Réactions', motif: /réaction/i },
+  { type: 'bonus', titre: 'Actions bonus', motif: /action bonus/i },
+  { type: 'action', titre: 'Actions', motif: /\baction\b|\bMagie\b/i },
+  { type: 'passif', titre: 'Capacités passives', motif: /./ }
+];
 
 const abilityModifier = score => Math.floor((score - 10) / 2);
 const signed = value => (value >= 0 ? '+' : '') + value;
@@ -132,16 +131,28 @@ function pickSkills(characterClass) {
   return picked.sort((first, second) => first.localeCompare(second, 'fr'));
 }
 
-function featuresFor(characterClass, level) {
-  const features = CLASS_FEATURES[characterClass.nom];
-  return features ? features(level).filter(Boolean) : [];
+function featuresUpTo(features, level, fromSubclass) {
+  return (features || []).filter(feature => feature.niv <= level && !SKIPPED_FEATURE_NAMES.has(feature.nom))
+    .map(feature => ({ niv: feature.niv, nom: feature.nom, desc: feature.desc, sousClasse: fromSubclass }));
 }
 
-function subclassFeaturesFor(subclass, level) {
-  return subclass.feats.filter(feature => feature.niv <= level).map(feature => ({ niv: feature.niv, nom: feature.nom, desc: feature.desc }));
+function resourceMaximum(maximum, level, modifiers) {
+  if (Array.isArray(maximum)) return maximum[level - 1] || 0;
+  if (maximum && typeof maximum === 'object') return Math.max(maximum.min || 0, modifiers[maximum.mod] || 0);
+  return Number(maximum) || 0;
 }
 
-function generateSheet(className, level, subclass) {
+function resourcesFrom(features, level, modifiers) {
+  return (features || []).flatMap(feature => feature.fx || [])
+    .filter(effect => effect.t === 'res' && (effect.niv || 1) <= level)
+    .map(effect => ({ nom: effect.nom, max: resourceMaximum(effect.max, level, modifiers), repos: effect.repos || '' }))
+    .filter(resource => resource.max > 0)
+    .map(resource => resource.nom + ' : ' + resource.max + (resource.repos ? ' par ' + resource.repos : ''));
+}
+
+function generateSheet(className, level, subclass, classFeatures) {
+  const hasSubclass = !!subclass && level >= SUBCLASS_LEVEL;
+  const subclassFeatures = hasSubclass ? subclass.feats : [];
   const characterClass = CLASSES.find(candidate => candidate.nom === className);
   const scores = abilityScoresFor(characterClass, level);
   const modifiers = Object.fromEntries(ABILITY_KEYS.map(ability => [ability, abilityModifier(scores[ability])]));
@@ -155,9 +166,9 @@ function generateSheet(className, level, subclass) {
     sauvegardes: characterClass.sauvegardes, competences: skills,
     attaque: attackFor(characterClass, level, modifiers, proficiency),
     magie: spellcastingFor(characterClass, level, modifiers, proficiency),
-    aptitudes: featuresFor(characterClass, level),
-    sousclasse: subclass && level >= SUBCLASS_LEVEL ? subclass.nom : '',
-    aptitudesSousClasse: subclass && level >= SUBCLASS_LEVEL ? subclassFeaturesFor(subclass, level) : []
+    sousclasse: hasSubclass ? subclass.nom : '',
+    capacites: featuresUpTo(classFeatures, level, false).concat(featuresUpTo(subclassFeatures, level, true)),
+    ressources: resourcesFrom((classFeatures || []).concat(subclassFeatures), level, modifiers).concat(hasSubclass ? resourcesFrom(subclass.fx ? [{ fx: subclass.fx }] : [], level, modifiers) : [])
   };
 }
 
@@ -194,14 +205,31 @@ function featureDescriptionHtml(description) {
   return escapeHtml(description).replace(/ ?; (?=niv\. \d)/g, '<br>').replace(/ : (?=niv\. \d)/, ' :<br>');
 }
 
-function subclassFeatureHtml(feature) {
-  return `<details class="fp-apt"><summary><b>${escapeHtml(feature.nom)}</b> <small>niv. ${feature.niv}</small></summary><p>${featureDescriptionHtml(feature.desc)}</p></details>`;
+function featureHtml(feature) {
+  const origin = feature.sousClasse ? ' · sous-classe' : '';
+  return `<details class="fp-apt"><summary><b>${escapeHtml(feature.nom)}</b> <small>niv. ${feature.niv}${origin}</small></summary><p>${featureDescriptionHtml(feature.desc)}</p></details>`;
 }
 
-function subclassFeaturesHtml(sheet) {
-  const features = sheet.aptitudesSousClasse || [];
-  if (!features.length) return '';
-  return `<p><b>Aptitudes de sous-classe</b> (${escapeHtml(sheet.sousclasse)})</p>${features.map(subclassFeatureHtml).join('')}`;
+function featureGroupOf(feature) {
+  return FEATURE_GROUPS.find(group => group.motif.test(feature.desc || '')).type;
+}
+
+function sheetFeatures(sheet) {
+  if (sheet.capacites) return sheet.capacites;
+  return (sheet.aptitudesSousClasse || []).map(feature => Object.assign({ sousClasse: true }, feature));
+}
+
+function featureGroupsHtml(sheet) {
+  const features = sheetFeatures(sheet);
+  return FEATURE_GROUPS.map(group => {
+    const members = features.filter(feature => featureGroupOf(feature) === group.type);
+    return members.length ? `<p class="fp-groupe"><b>${group.titre}</b></p>${members.map(featureHtml).join('')}` : '';
+  }).join('');
+}
+
+function resourcesHtml(sheet) {
+  const resources = sheet.ressources || sheet.aptitudes || [];
+  return resources.length ? `<p><b>Ressources</b><br>${resources.map(escapeHtml).join('<br>')}</p>` : '';
 }
 
 function sheetTitle(sheet) {
@@ -210,7 +238,6 @@ function sheetTitle(sheet) {
 
 function sheetHtml(sheet) {
   if (!sheet) return '';
-  const features = sheet.aptitudes.length ? `<p><b>Aptitudes</b> ${sheet.aptitudes.map(escapeHtml).join(' ; ')}</p>` : '';
   return `<div class="fp">
 <p class="fp-tete">${sheetTitle(sheet)}</p>
 <p><b>CA</b> ${sheet.ca.valeur} (${escapeHtml(sheet.ca.detail)}) · <b>PV</b> ${sheet.pv} (dés de vie ${sheet.niveau}${sheet.de}) · <b>Initiative</b> ${signed(sheet.init)}</p>
@@ -219,7 +246,7 @@ ${abilityTableHtml(sheet)}
 <p><b>Sauvegardes</b> ${savingThrowsHtml(sheet)}</p>
 <p><b>Compétences</b> ${skillsHtml(sheet)}</p>
 <p><b>Attaque</b> ${attackHtml(sheet.attaque)}</p>
-${spellcastingHtml(sheet.magie)}${features}${subclassFeaturesHtml(sheet)}</div>`;
+${spellcastingHtml(sheet.magie)}${resourcesHtml(sheet)}${featureGroupsHtml(sheet)}</div>`;
 }
 
 window.GenerateurFiche = {

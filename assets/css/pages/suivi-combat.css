@@ -95,3 +95,4 @@ details.ref summary{cursor:pointer;font:italic 700 16px var(--serif);color:#2a31
 .fp-apt summary{padding:4px 8px;cursor:pointer}
 .fp-apt p{margin:0;padding:0 9px 6px}
 @media screen and (max-width:700px){.add3{grid-template-columns:1fr}.fp-car{grid-template-columns:repeat(3,1fr)}}
+.fp-groupe{margin:10px 0 2px!important;border-bottom:1px solid var(--line)}
