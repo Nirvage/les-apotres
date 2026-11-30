@@ -42,7 +42,7 @@ const PAGE_HEIGHT_SAFETY = 0.98;
 const COLUMN_GAP_PX = 6;
 const COLUMN_CHOICES = [2, 3, 4];
 const MIN_COLUMN_WIDTH_PX = 200;
-const FONT_SIZE_RANGE_PX = [6, 24];
+const FONT_SIZE_RANGE_PX = [6, 12];
 const MIN_CHARACTERS_PER_LINE = 30;
 const FONT_SEARCH_STEPS = 9;
 const EMPTY_SCREEN_STATE = { lvl: 0, np: 0, pages: 1, orientation: 'portrait', masques: [], tir: null };
@@ -265,11 +265,21 @@ function readabilityScore(layout, pageSize) {
   return Math.min(1, charactersPerLine / MIN_CHARACTERS_PER_LINE) * layout.fontSize;
 }
 
+function printLayout(columns, fontSize, modules) {
+  return { columns, fontSize, pages: pagesNeeded(columns, fontSize, modules) };
+}
+
+function isBetterLayout(layout, otherLayout, pageSize) {
+  const score = readabilityScore(layout, pageSize);
+  const otherScore = readabilityScore(otherLayout, pageSize);
+  return score > otherScore || (score === otherScore && layout.pages < otherLayout.pages);
+}
+
 function bestPrintLayout(pageSize, pages, modules) {
   const possibleColumns = COLUMN_CHOICES.filter(columns => pageSize.width / columns >= MIN_COLUMN_WIDTH_PX);
   return possibleColumns
-    .map(columns => ({ columns, fontSize: largestFittingFontSize(columns, pages, modules) }))
-    .reduce((best, layout) => readabilityScore(layout, pageSize) > readabilityScore(best, pageSize) ? layout : best);
+    .map(columns => printLayout(columns, largestFittingFontSize(columns, pages, modules), modules))
+    .reduce((best, layout) => isBetterLayout(layout, best, pageSize) ? layout : best);
 }
 
 function printablePageSize() {
