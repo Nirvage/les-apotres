@@ -1,0 +1,43 @@
+{
+  "packageId": "io.github.nirvage.lesapotres",
+  "host": "nirvage.github.io",
+  "name": "Outils D&D 5e",
+  "launcherName": "Outils D&D",
+  "display": "standalone",
+  "themeColor": "#12142F",
+  "themeColorDark": "#12142F",
+  "navigationColor": "#12142F",
+  "navigationColorDark": "#12142F",
+  "navigationDividerColor": "#12142F",
+  "navigationDividerColorDark": "#12142F",
+  "backgroundColor": "#1B1F4B",
+  "enableNotifications": false,
+  "startUrl": "/les-apotres/",
+  "iconUrl": "https://nirvage.github.io/les-apotres/assets/img/icone-512.png",
+  "maskableIconUrl": "https://nirvage.github.io/les-apotres/assets/img/icone-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./apotres.keystore",
+    "alias": "apotres"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://nirvage.github.io/les-apotres/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://nirvage.github.io/les-apotres/",
+  "minSdkVersion": 21,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1"
+}
