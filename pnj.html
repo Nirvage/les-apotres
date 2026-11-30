@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12142f">
+<link rel="icon" href="assets/img/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/icone-180.png">
+<title>Création de PNJ</title>
+<link rel="stylesheet" href="assets/css/style.css?v=20261130a">
+<link rel="stylesheet" href="assets/css/pages/pnj.css?v=20261130a">
+<script src="assets/js/theme.js?v=20261022s"></script>
+<script src="assets/js/vo.js?v=20261026a"></script>
+<script src="assets/js/liens.js?v=20261109l"></script>
+</head>
+<body>
+<div class="top">
+ <div class="bar">
+  <a class="home" href="./">← Accueil</a>
+  <b>Création de PNJ</b>
+  <span id="msg" role="status"></span>
+ </div>
+ <div class="persos" id="persos"></div>
+</div>
+<div class="wrap">
+<section class="panel lock" id="lock" hidden><b>Page réservée</b>Cette page est réservée au maître du jeu.</section>
+<div id="mj" hidden>
+<div class="panel camp-bar" id="campagne"></div>
+<section class="panel intro">
+ <h1>Création de PNJ</h1>
+ <p>Les personnages non joueurs de la campagne : un nom (tiré au hasard selon la race si tu veux), une image, ce qu’ils font et une fiche aléatoire selon leur classe et leur niveau.</p>
+ <div class="pnj-liste" id="liste"></div>
+</section>
+<section class="panel edit" id="editeur" hidden>
+ <div class="ehead">
+  <label class="nomf">Nom du PNJ<input id="nom" autocomplete="off" placeholder="Nom du personnage"></label>
+  <label class="racef">Race ou type<input id="race" autocomplete="off" placeholder="Humain, gobelin…"></label>
+ </div>
+ <details class="bloc" id="blocNoms">
+  <summary>Générer un nom</summary>
+  <div class="seg" role="group" aria-label="Catégorie">
+   <button type="button" data-categorie="classique" aria-pressed="true">Race classique</button>
+   <button type="button" data-categorie="monstre" aria-pressed="false">Monstre</button>
+  </div>
+  <div class="gen">
+   <label>Race<select id="genRace"></select></label>
+   <label id="genreField">Genre<select id="genre">
+    <option value="">Au hasard</option>
+    <option value="m">Masculin</option>
+    <option value="f">Féminin</option>
+   </select></label>
+   <button class="go" id="bNoms" type="button">Proposer des noms</button>
+  </div>
+  <p class="rdesc" id="rdesc"></p>
+  <div class="noms" id="noms"></div>
+ </details>
+ <div class="bloc image">
+  <h2>Image <small>(facultative)</small></h2>
+  <div class="imgrow">
+   <div class="portrait" id="portrait"></div>
+   <div class="imgacts">
+    <label class="btn">Choisir une image<input type="file" id="fichierImage" accept="image/*" hidden></label>
+    <button type="button" class="btn" id="bSansImage">Retirer l’image</button>
+   </div>
+  </div>
+ </div>
+ <div class="bloc">
+  <h2>Actions du PNJ</h2>
+  <textarea id="actions" rows="6" placeholder="Ce qu’il a fait, ce qu’il prépare, ses rencontres avec le groupe…"></textarea>
+ </div>
+ <div class="bloc">
+  <h2>Fiche</h2>
+  <div class="gen fgen">
+   <label>Classe<select id="classe"></select></label>
+   <label>Niveau<input type="number" id="niveau" min="1" max="20" value="1" inputmode="numeric"></label>
+   <button class="go" id="bFiche" type="button">Générer une fiche aléatoire</button>
+  </div>
+  <div id="fiche"></div>
+ </div>
+ <div class="pied"><button type="button" class="suppr" id="bSuppr">Supprimer ce PNJ</button></div>
+</section>
+</div>
+</div>
+<script src="assets/js/persos.js?v=20261130a"></script>
+<script src="assets/js/page-utils.js?v=20261109l"></script>
+<script src="assets/js/campagnes.js?v=20261130a"></script>
+<script src="assets/js/generateur-noms.js?v=20261130a"></script>
+<script src="assets/js/generateur-fiche.js?v=20261130a"></script>
+<script src="assets/js/pages/pnj.js?v=20261130a"></script>
+<script src="assets/js/recherche.js?v=20261109l"></script>
+<script src="assets/js/sw-register.js?v=20261022s"></script>
+</body>
+</html>

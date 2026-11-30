@@ -642,4 +642,4 @@ addEventListener('storage', event => { if (event.key === PARTY_STORAGE_KEY && Mo
 $('#ref').innerHTML = CONDITIONS.map(([condition, description]) => `<dt>${escapeHtml(condition)}</dt><dd>${escapeHtml(description)}</dd>`).join('') + `<dt>Concentration</dt><dd>${CONCENTRATION_RULE}</dd>`;
 
 loadCombat();
-Persos.init({ part: 'combat', mount: $('#persos'), msg: notify, collect: () => null, apply: startForGameMaster, onName: startForGameMaster });
+Persos.init({ gameMaster: true, part: 'combat', mount: $('#persos'), msg: notify, collect: () => null, apply: startForGameMaster, onName: startForGameMaster });

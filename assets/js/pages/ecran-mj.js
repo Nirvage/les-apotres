@@ -218,4 +218,4 @@ $('#sLvl').onchange = event => changeScreenSetting('lvl', +event.target.value);
 $('#sNp').onchange = event => changeScreenSetting('np', +event.target.value);
 $('#bTir').onclick = drawEncountersWhenBestiaryLoaded;
 $('#bPrint').onclick = () => window.print();
-Persos.init({ part: 'ecranmj', mount: $('#persos'), msg: showMessage, collect: () => screenState, apply: applySavedScreen, onName: () => applySavedScreen(screenState) });
+Persos.init({ gameMaster: true, part: 'ecranmj', mount: $('#persos'), msg: showMessage, collect: () => screenState, apply: applySavedScreen, onName: () => applySavedScreen(screenState) });

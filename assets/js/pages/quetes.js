@@ -148,7 +148,7 @@ $('#tiers').addEventListener('change', changeQuestStatus);
 $('#bRand').onclick = highlightRandomQuest;
 $('#bPrint').onclick = () => window.print();
 Persos.init({
-  part: 'quetes', mount: $('#persos'), msg: showMessage,
+  gameMaster: true, part: 'quetes', mount: $('#persos'), msg: showMessage,
   collect: () => ({ version: 1, type: 'quetes-dnd-5e', data: { suivi: questStatusById } }),
   apply: applySavedQuestStatuses, onName: renderQuests
 });

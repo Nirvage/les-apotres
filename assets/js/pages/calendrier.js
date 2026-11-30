@@ -21,7 +21,7 @@ const MAX_UPCOMING_EVENTS = 10;
 const MAX_PAST_EVENTS = 12;
 const MAX_DAYS_JUMP = 100000;
 
-let campaign = null;
+let calendarState = null;
 let calendar = null;
 let shownMonth = null;
 let selectedDate = null;
@@ -127,7 +127,7 @@ function dateLabel(date, withoutYear) {
   return dayAndMonth + year;
 }
 
-const moonPhaseFraction = dayNumber => positiveModulo((dayNumber - campaign.lune0) / calendar.moonCycle, 1);
+const moonPhaseFraction = dayNumber => positiveModulo((dayNumber - calendarState.lune0) / calendar.moonCycle, 1);
 const moonPhaseOf = dayNumber => MOON_PHASES[positiveModulo(Math.round(moonPhaseFraction(dayNumber) * 8), 8)];
 
 function mainMoonPhaseOn(dayNumber) {
@@ -158,11 +158,11 @@ function eventsOn(date) {
   const segment = calendar.segments[date.s];
   if (segment.fete) events.push({ k: 'fete', t: segment.nom });
   calendar.landmarks.forEach(landmark => { if (isSameDayOfYear(landmark, date)) events.push({ k: 'rp', t: landmark.t }); });
-  campaign.evts.forEach(event => { if (eventHappensOn(event, date)) events.push({ k: 'ev', t: event.t, n: event.n, e: event }); });
+  calendarState.evts.forEach(event => { if (eventHappensOn(event, date)) events.push({ k: 'ev', t: event.t, n: event.n, e: event }); });
   return events;
 }
 
-const todayNumber = () => toDayNumber(campaign.jour);
+const todayNumber = () => toDayNumber(calendarState.jour);
 
 const ordinalLabel = number => number === 1 ? '1ʳᵉ ' : number + 'ᵉ ';
 
@@ -172,8 +172,8 @@ function campaignDayHtml(elapsedDays) {
 }
 
 function weekOfMonthHtml() {
-  if (calendar.segments[campaign.jour.s].fete) return '<span>Jour de fête</span>';
-  const week = Math.floor((campaign.jour.j - 1) / calendar.weekLength) + 1;
+  if (calendar.segments[calendarState.jour.s].fete) return '<span>Jour de fête</span>';
+  const week = Math.floor((calendarState.jour.j - 1) / calendar.weekLength) + 1;
   return '<span>' + ordinalLabel(week) + escapeHtml(calendar.weekName) + ' du mois</span>';
 }
 
@@ -181,9 +181,9 @@ function todaySummaryHtml() {
   const today = todayNumber();
   const [moonIcon, moonName] = moonPhaseOf(today);
   const season = seasonOn(today);
-  const todayEvents = eventsOn(campaign.jour);
+  const todayEvents = eventsOn(calendarState.jour);
   return [
-    campaignDayHtml(today - toDayNumber(campaign.debut)),
+    campaignDayHtml(today - toDayNumber(calendarState.debut)),
     weekOfMonthHtml(),
     '<span><span class="moon">' + moonIcon + '</span> ' + moonName + '</span>',
     season ? '<span>Saison : <b>' + escapeHtml(season) + '</b></span>' : '',
@@ -195,8 +195,8 @@ function renderPage() {
   const isGameMaster = isGameMasterActive();
   $('#lock').hidden = isGameMaster;
   $('#mj').hidden = !isGameMaster;
-  if (!isGameMaster || !campaign) return;
-  $('#tDate').textContent = dateLabel(campaign.jour);
+  if (!isGameMaster || !calendarState) return;
+  $('#tDate').textContent = dateLabel(calendarState.jour);
   $('#tSub').innerHTML = todaySummaryHtml();
   $('#bPw').textContent = '+ 1 ' + calendar.weekName;
   renderMonth();
@@ -299,7 +299,7 @@ function newEventFormHtml(isAnotherDay) {
 }
 
 function renderSelectedDay() {
-  const date = selectedDate || campaign.jour;
+  const date = selectedDate || calendarState.jour;
   const dayNumber = toDayNumber(date);
   const [moonIcon, moonName] = moonPhaseOf(dayNumber);
   const difference = dayNumber - todayNumber();
@@ -325,7 +325,7 @@ function upcomingEventHtml({ date, daysAhead, event }, today) {
 }
 
 function pastEvents(today) {
-  return campaign.evts.filter(event => !event.an && toDayNumber(event) < today)
+  return calendarState.evts.filter(event => !event.an && toDayNumber(event) < today)
     .sort((first, second) => toDayNumber(second) - toDayNumber(first))
     .slice(0, MAX_PAST_EVENTS);
 }
@@ -347,16 +347,16 @@ function renderEventLists() {
 }
 
 function setToday(dayNumber, announcement) {
-  campaign.jour = fromDayNumber(dayNumber);
+  calendarState.jour = fromDayNumber(dayNumber);
   selectedDate = null;
-  shownMonth = monthContaining(campaign.jour);
+  shownMonth = monthContaining(calendarState.jour);
   Persos.save();
   renderPage();
-  if (announcement) showMessage(announcement + ' : ' + dateLabel(campaign.jour));
+  if (announcement) showMessage(announcement + ' : ' + dateLabel(calendarState.jour));
 }
 
 function advanceOneMonth() {
-  let { y: year, s: segmentIndex, j: day } = campaign.jour;
+  let { y: year, s: segmentIndex, j: day } = calendarState.jour;
   do {
     segmentIndex++;
     if (segmentIndex >= calendar.segments.length) { segmentIndex = 0; year++; }
@@ -370,7 +370,7 @@ function advanceSeveralDays() {
 }
 
 function showTodayMonth() {
-  shownMonth = monthContaining(campaign.jour);
+  shownMonth = monthContaining(calendarState.jour);
   selectedDate = null;
   renderMonth();
   renderSelectedDay();
@@ -401,9 +401,9 @@ function goToListedDay(link) {
 }
 
 function deleteEvent(button) {
-  const event = campaign.evts.find(candidate => candidate.id === button.dataset.del);
+  const event = calendarState.evts.find(candidate => candidate.id === button.dataset.del);
   if (!event || !confirm('Supprimer « ' + event.t + ' » ?')) return;
-  campaign.evts = campaign.evts.filter(candidate => candidate !== event);
+  calendarState.evts = calendarState.evts.filter(candidate => candidate !== event);
   Persos.save();
   renderPage();
   showMessage('Événement supprimé');
@@ -424,15 +424,15 @@ function addEvent(event) {
   event.preventDefault();
   const title = $('#eT').value.trim();
   if (!title) return;
-  const date = selectedDate || campaign.jour;
-  campaign.evts.push({ id: newEventId(), y: date.y, s: date.s, j: date.j, t: title, n: $('#eN').value.trim(), an: $('#eA').checked });
+  const date = selectedDate || calendarState.jour;
+  calendarState.evts.push({ id: newEventId(), y: date.y, s: date.s, j: date.j, t: title, n: $('#eN').value.trim(), an: $('#eA').checked });
   Persos.save();
   renderPage();
   showMessage('Événement ajouté : ' + title);
 }
 
 function fillSettings() {
-  const settings = campaign.cal;
+  const settings = calendarState.cal;
   $('#cPreset').value = settings.preset || 'perso';
   $('#cEre').value = settings.ere || '';
   $('#cSem').value = settings.sem;
@@ -465,22 +465,22 @@ function settingsFromInputs() {
 function applySettings() {
   const previousCalendar = calendar;
   const previousSegmentName = segmentIndex => previousCalendar.segments[segmentIndex] && previousCalendar.segments[segmentIndex].nom;
-  const fullMoonDate = fromDayNumber(campaign.lune0);
-  const keptDates = ['jour', 'debut'].map(key => ({ key, name: previousSegmentName(campaign[key].s), date: campaign[key] }));
-  campaign.cal = settingsFromInputs();
-  calendar = compileCalendar(campaign.cal);
+  const fullMoonDate = fromDayNumber(calendarState.lune0);
+  const keptDates = ['jour', 'debut'].map(key => ({ key, name: previousSegmentName(calendarState[key].s), date: calendarState[key] }));
+  calendarState.cal = settingsFromInputs();
+  calendar = compileCalendar(calendarState.cal);
   const sameNamedDate = (date, name) => {
     const segmentIndex = calendar.indexOfSegment(name);
     return validDate({ y: date.y, s: segmentIndex >= 0 ? segmentIndex : Math.min(date.s, calendar.segments.length - 1), j: date.j });
   };
-  keptDates.forEach(({ key, name, date }) => { campaign[key] = sameNamedDate(date, name); });
-  campaign.lune0 = toDayNumber(sameNamedDate(fullMoonDate, previousSegmentName(fullMoonDate.s)));
-  campaign.evts = campaign.evts.map(event => {
+  keptDates.forEach(({ key, name, date }) => { calendarState[key] = sameNamedDate(date, name); });
+  calendarState.lune0 = toDayNumber(sameNamedDate(fullMoonDate, previousSegmentName(fullMoonDate.s)));
+  calendarState.evts = calendarState.evts.map(event => {
     const segmentIndex = calendar.indexOfSegment(previousSegmentName(event.s));
     return segmentIndex < 0 ? null : Object.assign(event, validDate({ y: event.y, s: segmentIndex, j: event.j }));
   }).filter(Boolean);
   selectedDate = null;
-  shownMonth = monthContaining(campaign.jour);
+  shownMonth = monthContaining(calendarState.jour);
   fillSettings();
   Persos.save();
   renderPage();
@@ -488,17 +488,17 @@ function applySettings() {
 }
 
 function startCampaignToday() {
-  campaign.debut = Object.assign({}, campaign.jour);
+  calendarState.debut = Object.assign({}, calendarState.jour);
   Persos.save();
   renderPage();
-  showMessage('La campagne commence le ' + dateLabel(campaign.jour));
+  showMessage('La campagne commence le ' + dateLabel(calendarState.jour));
 }
 
 function setFullMoonToday() {
-  campaign.lune0 = todayNumber();
+  calendarState.lune0 = todayNumber();
   Persos.save();
   renderPage();
-  showMessage('Pleine lune le ' + dateLabel(campaign.jour));
+  showMessage('Pleine lune le ' + dateLabel(calendarState.jour));
 }
 
 function defaultCampaign(presetKey) {
@@ -517,11 +517,10 @@ function savedCampaign(data) {
   return { cal: data.cal, jour: validDate(data.jour), debut: validDate(data.debut || data.jour), lune0: +data.lune0 || 0, evts: events };
 }
 
-function loadCampaign(saved) {
-  const data = saved && saved.data;
-  campaign = data && data.cal && data.jour ? savedCampaign(data) : defaultCampaign();
+function loadCalendar(data) {
+  calendarState = data && data.cal && data.jour ? savedCampaign(data) : defaultCampaign();
   selectedDate = null;
-  shownMonth = monthContaining(campaign.jour);
+  shownMonth = monthContaining(calendarState.jour);
   fillSettings();
   renderPage();
 }
@@ -547,4 +546,19 @@ $('#cApply').onclick = applySettings;
 $('#cStart').onclick = startCampaignToday;
 $('#cMoon').onclick = setFullMoonToday;
 
-Persos.init({ part: 'calendrier', mount: $('#persos'), msg: showMessage, collect: () => ({ version: 1, type: 'calendrier-dnd-5e', data: campaign }), apply: loadCampaign, onName: renderPage });
+function campaignPayloadWithCalendar() {
+  Campagnes.current().calendrier = calendarState;
+  return Campagnes.payload();
+}
+
+function showCurrentCampaignCalendar() {
+  Campagnes.renderPicker($('#campagne'), showCurrentCampaignCalendar);
+  loadCalendar(Campagnes.current().calendrier);
+}
+
+function applySavedCampaigns(saved, character) {
+  Campagnes.load(saved, character);
+  showCurrentCampaignCalendar();
+}
+
+Persos.init({ gameMaster: true, part: Campagnes.PART, mount: $('#persos'), msg: showMessage, collect: campaignPayloadWithCalendar, apply: applySavedCampaigns, onName: renderPage });

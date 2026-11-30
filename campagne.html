@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12142f">
+<link rel="icon" href="assets/img/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/icone-180.png">
+<title>Campagnes</title>
+<link rel="stylesheet" href="assets/css/style.css?v=20261130a">
+<link rel="stylesheet" href="assets/css/pages/campagne.css?v=20261130a">
+<script src="assets/js/theme.js?v=20261022s"></script>
+<script src="assets/js/vo.js?v=20261026a"></script>
+<script src="assets/js/liens.js?v=20261109l"></script>
+</head>
+<body>
+<div class="top">
+ <div class="bar">
+  <a class="home" href="./">← Accueil</a>
+  <b>Campagnes</b>
+  <span id="msg" role="status"></span>
+ </div>
+ <div class="persos" id="persos"></div>
+</div>
+<div class="wrap">
+<section class="panel lock" id="lock" hidden><b>Page réservée</b>Cette page est réservée au maître du jeu.</section>
+<div id="mj" hidden>
+<div class="panel camp-bar" id="campagne"></div>
+<section class="panel intro">
+ <label class="titre">Nom de la campagne<input id="nomCampagne" autocomplete="off"></label>
+ <button type="button" class="suppr" id="bSupprCampagne">Supprimer cette campagne</button>
+</section>
+<div class="grille">
+<section class="panel bloc">
+ <h2>Personnages joueurs</h2>
+ <div id="pjs"></div>
+ <div class="ajout"><select id="pjAjout" aria-label="Personnage à ajouter"></select><button type="button" class="btn" id="bAjoutPj">Ajouter à la campagne</button></div>
+</section>
+<section class="panel bloc">
+ <h2>PNJ</h2>
+ <div id="pnjs"></div>
+ <a class="btn" href="pnj.html?nouveau">+ Créer un PNJ</a>
+</section>
+<section class="panel bloc">
+ <h2>Calendrier</h2>
+ <div id="calendrier"></div>
+ <a class="btn" href="calendrier.html">Ouvrir le calendrier</a>
+</section>
+<section class="panel bloc">
+ <h2>Cartes merveilleuses tirées</h2>
+ <div id="cartes"></div>
+</section>
+</div>
+</div>
+</div>
+<script src="assets/js/persos.js?v=20261130a"></script>
+<script src="assets/js/page-utils.js?v=20261109l"></script>
+<script src="assets/js/monstres.js?v=20261130a"></script>
+<script src="assets/js/campagnes.js?v=20261130a"></script>
+<script src="assets/js/pages/campagne.js?v=20261130a"></script>
+<script src="assets/js/recherche.js?v=20261109l"></script>
+<script src="assets/js/sw-register.js?v=20261022s"></script>
+</body>
+</html>

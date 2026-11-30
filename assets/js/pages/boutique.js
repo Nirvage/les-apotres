@@ -347,7 +347,7 @@ $('#shop').addEventListener('input', renameCurrentShop);
 $('#shop').addEventListener('change', event => { if (event.target.id === 'snom') renderPage(); });
 $('#bPrint').onclick = () => window.print();
 
-Persos.init({ part: 'boutiques', mount: $('#persos'), msg: showMessage, collect: () => ({ version: 1, type: 'boutiques-dnd-5e', data: shops }), apply: applySavedShops, onName: renderPage });
+Persos.init({ gameMaster: true, part: 'boutiques', mount: $('#persos'), msg: showMessage, collect: () => ({ version: 1, type: 'boutiques-dnd-5e', data: shops }), apply: applySavedShops, onName: renderPage });
 SHOP_TYPES.forEach(type => $('#type').add(new Option(type.name, type.id)));
 describeSelectedShopType();
 loadCatalogs();

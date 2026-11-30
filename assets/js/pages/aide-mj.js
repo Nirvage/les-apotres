@@ -72,5 +72,5 @@ async function loadPrices() {
 
 $('#q').oninput = filterPrices;
 $('#bPrint').onclick = () => window.print();
-Persos.init({ part: 'aidemj', mount: $('#persos'), msg: showMessage, collect: () => null, apply: showPageIfGameMaster, onName: showPageIfGameMaster });
+Persos.init({ gameMaster: true, part: 'aidemj', mount: $('#persos'), msg: showMessage, collect: () => null, apply: showPageIfGameMaster, onName: showPageIfGameMaster });
 loadPrices();

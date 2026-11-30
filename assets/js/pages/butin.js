@@ -342,5 +342,5 @@ $('#loot').addEventListener('input', renameCurrentLoot);
 $('#loot').addEventListener('change', event => { if (event.target.id === 'lnom') renderPage(); });
 $('#bPrint').onclick = () => window.print();
 
-Persos.init({ part: 'butin', mount: $('#persos'), msg: showMessage, collect: () => ({ version: 1, type: 'butin-dnd-5e', data: loots }), apply: applySavedLoots, onName: renderPage });
+Persos.init({ gameMaster: true, part: 'butin', mount: $('#persos'), msg: showMessage, collect: () => ({ version: 1, type: 'butin-dnd-5e', data: loots }), apply: applySavedLoots, onName: renderPage });
 loadCatalogs();

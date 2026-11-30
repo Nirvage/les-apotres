@@ -33,6 +33,7 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 
 /* Sélecteur de personnage (rempli par persos.js) */
 .persos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 16px;background:#1d2150;color:#fff;border-top:1px solid #ffffff22;font-size:13px}
+.persos[hidden]{display:none}
 .persos .pl{font-size:12px;color:#cfd4f5}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
 .pc{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 12px;border:1px solid #ffffff55;border-radius:999px;background:transparent;color:#fff;font-size:13px;cursor:pointer}
@@ -88,3 +89,8 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
   html,body{background:#fff}
   .top,.bar,.noprint{display:none!important}
 }
+.camp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;margin-bottom:12px}
+.camp-pick{display:flex;align-items:center;gap:8px;font-weight:600;color:#2a3170;flex:1 1 240px;min-width:0}
+.camp-pick select{flex:1;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:14px}
+.camp-new{padding:7px 12px;border:1px solid #2a3170;border-radius:7px;background:#fff;color:#2a3170;font-weight:600;cursor:pointer}
+.camp-new:hover{background:#eceefb}

@@ -350,4 +350,4 @@ $('#bSug').onclick = proposeEncounters;
 $('#sugs').addEventListener('click', useSuggestion);
 
 loadEncounter();
-Persos.init({ part: 'rencontres', mount: $('#persos'), msg: notify, collect: () => null, apply: startForGameMaster, onName: startForGameMaster });
+Persos.init({ gameMaster: true, part: 'rencontres', mount: $('#persos'), msg: notify, collect: () => null, apply: startForGameMaster, onName: startForGameMaster });

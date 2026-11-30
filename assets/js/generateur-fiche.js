@@ -1,0 +1,205 @@
+(() => {
+const ABILITY_KEYS = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
+const ABILITY_SHORT_NAMES = { for: 'For', dex: 'Dex', con: 'Con', int: 'Int', sag: 'Sag', cha: 'Cha' };
+const ABILITY_INCREASE_LEVELS = [4, 8, 12, 16];
+const ABILITY_CAP = 20;
+const BACKGROUND_BONUSES = [2, 1];
+const EXTRA_ATTACK_LEVELS = [5];
+const FULL_CASTER_SLOTS = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+const PACT_SLOTS = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];
+const RAGES_BY_LEVEL = [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6];
+const MARTIAL_ARTS_DIE_BY_TIER = [[17, 12], [11, 10], [5, 8], [1, 6]];
+const FIGHTER_ATTACKS_BY_LEVEL = [[20, 4], [11, 3], [5, 2], [1, 1]];
+
+const ARMORS = {
+  aucune: { nom: 'Sans armure', base: 10, dexMax: Infinity },
+  cuir: { nom: 'Armure de cuir', base: 11, dexMax: Infinity },
+  chemise: { nom: 'Chemise de mailles', base: 13, dexMax: 2 },
+  ecailles: { nom: 'Armure d’écailles', base: 14, dexMax: 2 },
+  cotte: { nom: 'Cotte de mailles', base: 16, dexMax: 0 }
+};
+
+const CLASSES = [
+  { nom: 'Barbare', de: 12, priorites: ['for', 'con', 'dex', 'sag', 'cha', 'int'], sauvegardes: ['for', 'con'], armure: 'aucune', defenseSansArmure: 'con', arme: { nom: 'Hache à deux mains', de: '1d12', type: 'tranchants', carac: 'for' }, competences: ['Athlétisme', 'Intimidation', 'Perception', 'Survie', 'Nature', 'Dressage'], nbCompetences: 2, attaqueSupp: true },
+  { nom: 'Barde', de: 8, priorites: ['cha', 'dex', 'con', 'sag', 'int', 'for'], sauvegardes: ['dex', 'cha'], armure: 'cuir', arme: { nom: 'Rapière', de: '1d8', type: 'perforants', carac: 'dex' }, competences: ['Acrobaties', 'Escamotage', 'Histoire', 'Intuition', 'Persuasion', 'Représentation', 'Supercherie', 'Perception'], nbCompetences: 3, magie: { carac: 'cha', table: 'complet' } },
+  { nom: 'Clerc', de: 8, priorites: ['sag', 'con', 'for', 'dex', 'cha', 'int'], sauvegardes: ['sag', 'cha'], armure: 'chemise', bouclier: true, arme: { nom: 'Masse d’armes', de: '1d6', type: 'contondants', carac: 'for' }, competences: ['Histoire', 'Intuition', 'Médecine', 'Persuasion', 'Religion'], nbCompetences: 2, magie: { carac: 'sag', table: 'complet' } },
+  { nom: 'Druide', de: 8, priorites: ['sag', 'con', 'dex', 'int', 'cha', 'for'], sauvegardes: ['int', 'sag'], armure: 'cuir', bouclier: true, arme: { nom: 'Fronde', de: '1d4', type: 'contondants', carac: 'dex' }, competences: ['Arcanes', 'Dressage', 'Intuition', 'Médecine', 'Nature', 'Perception', 'Religion', 'Survie'], nbCompetences: 2, magie: { carac: 'sag', table: 'complet' } },
+  { nom: 'Ensorceleur', de: 6, priorites: ['cha', 'con', 'dex', 'sag', 'int', 'for'], sauvegardes: ['con', 'cha'], armure: 'aucune', arme: { nom: 'Dague', de: '1d4', type: 'perforants', carac: 'dex' }, competences: ['Arcanes', 'Intimidation', 'Intuition', 'Persuasion', 'Religion', 'Supercherie'], nbCompetences: 2, magie: { carac: 'cha', table: 'complet' } },
+  { nom: 'Guerrier', de: 10, priorites: ['for', 'con', 'dex', 'sag', 'int', 'cha'], sauvegardes: ['for', 'con'], armure: 'cotte', bouclier: true, arme: { nom: 'Épée longue', de: '1d8', type: 'tranchants', carac: 'for' }, competences: ['Acrobaties', 'Athlétisme', 'Dressage', 'Histoire', 'Intimidation', 'Intuition', 'Perception', 'Persuasion', 'Survie'], nbCompetences: 2 },
+  { nom: 'Magicien', de: 6, priorites: ['int', 'con', 'dex', 'sag', 'cha', 'for'], sauvegardes: ['int', 'sag'], armure: 'aucune', arme: { nom: 'Dague', de: '1d4', type: 'perforants', carac: 'dex' }, competences: ['Arcanes', 'Histoire', 'Intuition', 'Investigation', 'Médecine', 'Nature', 'Religion'], nbCompetences: 2, magie: { carac: 'int', table: 'complet' } },
+  { nom: 'Moine', de: 8, priorites: ['dex', 'sag', 'con', 'for', 'int', 'cha'], sauvegardes: ['for', 'dex'], armure: 'aucune', defenseSansArmure: 'sag', arme: { nom: 'Arts martiaux', de: 'artsMartiaux', type: 'contondants', carac: 'dex' }, competences: ['Acrobaties', 'Athlétisme', 'Discrétion', 'Histoire', 'Intuition', 'Religion'], nbCompetences: 2, attaqueSupp: true },
+  { nom: 'Occultiste', de: 8, priorites: ['cha', 'con', 'dex', 'sag', 'int', 'for'], sauvegardes: ['sag', 'cha'], armure: 'cuir', arme: { nom: 'Dague', de: '1d4', type: 'perforants', carac: 'dex' }, competences: ['Arcanes', 'Histoire', 'Intimidation', 'Investigation', 'Nature', 'Religion', 'Supercherie'], nbCompetences: 2, magie: { carac: 'cha', table: 'pacte' } },
+  { nom: 'Paladin', de: 10, priorites: ['for', 'cha', 'con', 'sag', 'dex', 'int'], sauvegardes: ['sag', 'cha'], armure: 'cotte', bouclier: true, arme: { nom: 'Épée longue', de: '1d8', type: 'tranchants', carac: 'for' }, competences: ['Athlétisme', 'Intimidation', 'Intuition', 'Médecine', 'Persuasion', 'Religion'], nbCompetences: 2, attaqueSupp: true, magie: { carac: 'cha', table: 'demi' } },
+  { nom: 'Rôdeur', de: 10, priorites: ['dex', 'sag', 'con', 'for', 'int', 'cha'], sauvegardes: ['for', 'dex'], armure: 'ecailles', arme: { nom: 'Arc long', de: '1d8', type: 'perforants', carac: 'dex' }, competences: ['Athlétisme', 'Discrétion', 'Dressage', 'Intuition', 'Investigation', 'Nature', 'Perception', 'Survie'], nbCompetences: 3, attaqueSupp: true, magie: { carac: 'sag', table: 'demi' } },
+  { nom: 'Roublard', de: 8, priorites: ['dex', 'int', 'con', 'cha', 'sag', 'for'], sauvegardes: ['dex', 'int'], armure: 'cuir', arme: { nom: 'Rapière', de: '1d8', type: 'perforants', carac: 'dex' }, competences: ['Acrobaties', 'Athlétisme', 'Discrétion', 'Escamotage', 'Intimidation', 'Intuition', 'Investigation', 'Perception', 'Persuasion', 'Représentation', 'Supercherie'], nbCompetences: 4 }
+];
+
+const CLASS_FEATURES = {
+  Barbare: level => ['Rage : ' + RAGES_BY_LEVEL[level - 1] + ' par repos long, +' + (level >= 16 ? 4 : level >= 9 ? 3 : 2) + ' aux dégâts', 'Défense sans armure'],
+  Guerrier: level => ['Second souffle', level >= 2 ? 'Fougue (action supplémentaire)' : ''],
+  Moine: level => [level >= 2 ? 'Points de crédo : ' + level : '', 'Défense sans armure'],
+  Paladin: level => ['Imposition des mains : ' + level * 5 + ' PV', level >= 2 ? 'Châtiment divin' : ''],
+  Roublard: level => ['Attaque sournoise : ' + Math.ceil(level / 2) + 'd6', level >= 2 ? 'Ruse (action bonus)' : '']
+};
+
+const abilityModifier = score => Math.floor((score - 10) / 2);
+const signed = value => (value >= 0 ? '+' : '') + value;
+const proficiencyBonus = level => 2 + Math.floor((level - 1) / 4);
+
+function rollDie(faces) {
+  return 1 + cryptoRandomBelow(faces);
+}
+
+function rollAbilityScore() {
+  const rolls = [rollDie(6), rollDie(6), rollDie(6), rollDie(6)].sort((first, second) => second - first);
+  return rolls[0] + rolls[1] + rolls[2];
+}
+
+function rolledScoresByPriority(priorities) {
+  const scores = ABILITY_KEYS.map(rollAbilityScore).sort((first, second) => second - first);
+  return Object.fromEntries(priorities.map((ability, rank) => [ability, scores[rank]]));
+}
+
+function raiseFirstAbilityBelowCap(scores, priorities, amount) {
+  const ability = priorities.find(candidate => scores[candidate] < ABILITY_CAP);
+  if (ability) scores[ability] = Math.min(ABILITY_CAP, scores[ability] + amount);
+}
+
+function abilityScoresFor(characterClass, level) {
+  const scores = rolledScoresByPriority(characterClass.priorites);
+  BACKGROUND_BONUSES.forEach((bonus, rank) => { scores[characterClass.priorites[rank]] = Math.min(ABILITY_CAP, scores[characterClass.priorites[rank]] + bonus); });
+  ABILITY_INCREASE_LEVELS.filter(increaseLevel => level >= increaseLevel).forEach(() => raiseFirstAbilityBelowCap(scores, characterClass.priorites, 2));
+  return scores;
+}
+
+function hitPointsFor(characterClass, level, constitutionModifier) {
+  const averagePerLevel = characterClass.de / 2 + 1;
+  const firstLevel = characterClass.de + constitutionModifier;
+  return Math.max(level, firstLevel + (level - 1) * Math.max(1, averagePerLevel + constitutionModifier));
+}
+
+function armorClassFor(characterClass, modifiers) {
+  const armor = ARMORS[characterClass.armure];
+  const unarmoredBonus = characterClass.defenseSansArmure ? modifiers[characterClass.defenseSansArmure] : 0;
+  const shieldBonus = characterClass.bouclier ? 2 : 0;
+  const armorName = armor.nom + (characterClass.bouclier ? ' et bouclier' : '');
+  return { valeur: armor.base + Math.min(armor.dexMax, modifiers.dex) + unarmoredBonus + shieldBonus, detail: armorName };
+}
+
+function valueForLevel(table, level) {
+  return table.find(([minimumLevel]) => level >= minimumLevel)[1];
+}
+
+function weaponDamageDie(weapon, level) {
+  return weapon.de === 'artsMartiaux' ? '1d' + valueForLevel(MARTIAL_ARTS_DIE_BY_TIER, level) : weapon.de;
+}
+
+function attacksPerTurn(characterClass, level) {
+  if (characterClass.nom === 'Guerrier') return valueForLevel(FIGHTER_ATTACKS_BY_LEVEL, level);
+  return characterClass.attaqueSupp && EXTRA_ATTACK_LEVELS.some(extraLevel => level >= extraLevel) ? 2 : 1;
+}
+
+function damageModifierText(modifier) {
+  if (!modifier) return '';
+  return (modifier > 0 ? ' + ' : ' − ') + Math.abs(modifier);
+}
+
+function attackFor(characterClass, level, modifiers, proficiency) {
+  const weapon = characterClass.arme;
+  const modifier = modifiers[weapon.carac];
+  const damage = weaponDamageDie(weapon, level) + damageModifierText(modifier);
+  return { nom: weapon.nom, bonus: proficiency + modifier, degats: damage + ' ' + weapon.type, nombre: attacksPerTurn(characterClass, level) };
+}
+
+function spellSlotsFor(table, level) {
+  if (table === 'complet') return { emplacements: FULL_CASTER_SLOTS[level - 1] };
+  if (table === 'demi') return { emplacements: FULL_CASTER_SLOTS[Math.ceil(level / 2) - 1] };
+  const [slotCount, slotLevel] = PACT_SLOTS[level - 1];
+  return { pacte: { nombre: slotCount, niveau: slotLevel } };
+}
+
+function spellcastingFor(characterClass, level, modifiers, proficiency) {
+  if (!characterClass.magie) return null;
+  const modifier = modifiers[characterClass.magie.carac];
+  return Object.assign({ carac: characterClass.magie.carac, dd: 8 + proficiency + modifier, attaque: proficiency + modifier }, spellSlotsFor(characterClass.magie.table, level));
+}
+
+function pickSkills(characterClass) {
+  const pool = characterClass.competences.slice();
+  const picked = [];
+  while (picked.length < characterClass.nbCompetences && pool.length) picked.push(pool.splice(cryptoRandomBelow(pool.length), 1)[0]);
+  return picked.sort((first, second) => first.localeCompare(second, 'fr'));
+}
+
+function featuresFor(characterClass, level) {
+  const features = CLASS_FEATURES[characterClass.nom];
+  return features ? features(level).filter(Boolean) : [];
+}
+
+function generateSheet(className, level) {
+  const characterClass = CLASSES.find(candidate => candidate.nom === className);
+  const scores = abilityScoresFor(characterClass, level);
+  const modifiers = Object.fromEntries(ABILITY_KEYS.map(ability => [ability, abilityModifier(scores[ability])]));
+  const proficiency = proficiencyBonus(level);
+  const skills = pickSkills(characterClass);
+  return {
+    classe: className, niveau: level, car: scores, maitrise: proficiency,
+    pv: hitPointsFor(characterClass, level, modifiers.con), de: 'd' + characterClass.de,
+    ca: armorClassFor(characterClass, modifiers), init: modifiers.dex,
+    perception: 10 + modifiers.sag + (skills.includes('Perception') ? proficiency : 0),
+    sauvegardes: characterClass.sauvegardes, competences: skills,
+    attaque: attackFor(characterClass, level, modifiers, proficiency),
+    magie: spellcastingFor(characterClass, level, modifiers, proficiency),
+    aptitudes: featuresFor(characterClass, level)
+  };
+}
+
+function savingThrowsHtml(sheet) {
+  return ABILITY_KEYS.filter(ability => sheet.sauvegardes.includes(ability))
+    .map(ability => ABILITY_SHORT_NAMES[ability] + ' ' + signed(abilityModifier(sheet.car[ability]) + sheet.maitrise)).join(', ');
+}
+
+function skillsHtml(sheet) {
+  return sheet.competences.join(', ');
+}
+
+function abilityTableHtml(sheet) {
+  const cells = ABILITY_KEYS.map(ability => `<div><b>${ABILITY_SHORT_NAMES[ability]}</b>${sheet.car[ability]} (${signed(abilityModifier(sheet.car[ability]))})</div>`);
+  return `<div class="fp-car">${cells.join('')}</div>`;
+}
+
+function attackHtml(attack) {
+  const count = attack.nombre > 1 ? attack.nombre + ' attaques par action : ' : '';
+  return `${count}<i>${escapeHtml(attack.nom)}</i> ${signed(attack.bonus)} au toucher, ${escapeHtml(attack.degats)}`;
+}
+
+function spellSlotsText(magic) {
+  if (magic.pacte) return magic.pacte.nombre + ' emplacement' + (magic.pacte.nombre > 1 ? 's' : '') + ' de pacte niv. ' + magic.pacte.niveau;
+  return magic.emplacements.map((count, index) => 'niv. ' + (index + 1) + ' : ' + count).join('<br>');
+}
+
+function spellcastingHtml(magic) {
+  if (!magic) return '';
+  return `<p><b>Sorts</b> (${ABILITY_SHORT_NAMES[magic.carac]}) DD ${magic.dd}, attaque ${signed(magic.attaque)}</p><p><b>Emplacements</b><br>${spellSlotsText(magic)}</p>`;
+}
+
+function sheetHtml(sheet) {
+  if (!sheet) return '';
+  const features = sheet.aptitudes.length ? `<p><b>Aptitudes</b> ${sheet.aptitudes.map(escapeHtml).join(' ; ')}</p>` : '';
+  return `<div class="fp">
+<p class="fp-tete">${escapeHtml(sheet.classe)} niveau ${sheet.niveau}</p>
+<p><b>CA</b> ${sheet.ca.valeur} (${escapeHtml(sheet.ca.detail)}) · <b>PV</b> ${sheet.pv} (dés de vie ${sheet.niveau}${sheet.de}) · <b>Initiative</b> ${signed(sheet.init)}</p>
+${abilityTableHtml(sheet)}
+<p><b>Maîtrise</b> ${signed(sheet.maitrise)} · <b>Perception passive</b> ${sheet.perception}</p>
+<p><b>Sauvegardes</b> ${savingThrowsHtml(sheet)}</p>
+<p><b>Compétences</b> ${skillsHtml(sheet)}</p>
+<p><b>Attaque</b> ${attackHtml(sheet.attaque)}</p>
+${spellcastingHtml(sheet.magie)}${features}</div>`;
+}
+
+window.GenerateurFiche = {
+  classes: () => CLASSES.map(characterClass => characterClass.nom),
+  generate: generateSheet,
+  html: sheetHtml
+};
+})();

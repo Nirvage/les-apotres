@@ -3,6 +3,7 @@
 
 const STORAGE_KEY = 'dnd_persos_v1';
 const LEGACY_STORAGE_KEYS_BY_PART = { fiche: ['fiche_dnd_v2', 'fiche_dnd_v1'], grimoire: ['grimoire_dnd_v1'] };
+const GAME_MASTER_CHARACTER_NAME = 'mj';
 const CUSTOM_CREATIONS_KEY = 'dnd_perso_custom_v1';
 const CUSTOM_CREATION_KINDS = ['objets', 'equipement', 'dons'];
 const CHARACTER_PARTS = ['fiche', 'grimoire', 'objets', 'equipement', 'familiers', 'cartes', 'histoire'];
@@ -242,6 +243,7 @@ function characterActions(store) {
 }
 
 function renderCharacterSelector() {
+  if (pageConfig && pageConfig.gameMaster) return;
   const store = loadStore();
   selectorContainer.textContent = '';
   selectorContainer.appendChild(createElement('span', { 'class': 'pl' }, 'Personnage'));
@@ -257,12 +259,23 @@ function bindTitleInputToCharacterName(titleInput) {
   });
 }
 
+function gameMasterCharacterId(store) {
+  return store.ordre.find(characterId => store.persos[characterId].nom.trim().toLowerCase() === GAME_MASTER_CHARACTER_NAME);
+}
+
+function characterToActivate(store, config) {
+  const gameMasterId = config.gameMaster && gameMasterCharacterId(store);
+  if (gameMasterId) return gameMasterId;
+  return store.persos[store.actif] ? store.actif : store.ordre[0];
+}
+
 function initPage(config) {
   pageConfig = config;
   selectorContainer = config.mount;
+  if (config.gameMaster && selectorContainer) selectorContainer.hidden = true;
   if (config.title) bindTitleInputToCharacterName(config.title);
   const store = loadStore();
-  activateInStore(store, store.persos[store.actif] ? store.actif : store.ordre[0]);
+  activateInStore(store, characterToActivate(store, config));
   refreshSelectorAndDisplay(store.persos[currentCharacterId]);
 }
 
@@ -591,6 +604,10 @@ function deleteCharacterById(characterId) {
   return character;
 }
 
+function characterById(characterId) {
+  return loadStore().persos[characterId] || null;
+}
+
 function activeCharacterPart(part) {
   const store = loadStore();
   const character = store.persos[store.actif];
@@ -624,6 +641,7 @@ window.Persos = {
   setCustom: setCustomCreations,
   renameCustom: renameCustomCreationEverywhere,
   current: () => loadStore().persos[currentCharacterId],
+  byId: characterById,
   edit: editActiveCharacter
 };
 })();

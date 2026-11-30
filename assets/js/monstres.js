@@ -201,7 +201,7 @@ function characterSummaryFromSheet(character) {
   const derived = sheetData.derive || {};
   const maxHitPoints = sheetNumber(sheetData, 'pvmax', 0);
   return {
-    nom: character.nom, car: sheetAbilityScores(sheetData, derived), cl: derived.cl || sheetData.classe || '',
+    id: character.id, nom: character.nom, car: sheetAbilityScores(sheetData, derived), cl: derived.cl || sheetData.classe || '',
     niveau: Math.min(20, Math.max(1, sheetNumber(sheetData, 'niveau', 1))), pvmax: maxHitPoints, pv: sheetNumber(sheetData, 'pv', maxHitPoints),
     init: typeof derived.init === 'number' ? derived.init : abilityModifier(sheetNumber(sheetData, 'ab_dex', 10)) + sheetNumber(sheetData, 'b_init', 0),
     ca: typeof derived.ca === 'number' ? derived.ca : null,

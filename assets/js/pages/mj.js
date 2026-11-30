@@ -5,6 +5,6 @@ function showGameMasterSpaceIfAllowed() {
 }
 
 Persos.init({
-  part: 'espacemj', mount: $('#persos'), msg: showMessage,
+  gameMaster: true, part: 'espacemj', mount: $('#persos'), msg: showMessage,
   collect: () => null, apply: showGameMasterSpaceIfAllowed, onName: showGameMasterSpaceIfAllowed
 });
