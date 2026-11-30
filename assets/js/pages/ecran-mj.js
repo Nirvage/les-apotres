@@ -36,7 +36,8 @@ const TRAVEL_PACES = [['Rapide', '48 km/jour', '−5 Perception passive'], ['Nor
 const REST_RULES = [['Repos court', '1 h : dépenser des dés de vie'], ['Repos long', '8 h (6 de sommeil), un par 24 h : tous les PV, la moitié des DV, −1 épuisement'],
   ['Marche forcée', 'au-delà de 8 h : sauvegarde de Con DD 10 + 1 par heure ou épuisement'], ['Nourriture et eau', '500 g et 4 l par jour']];
 
-const EMPTY_SCREEN_STATE = { lvl: 0, np: 0, tir: null };
+const MAX_PRINTED_PAGES = 4;
+const EMPTY_SCREEN_STATE = { lvl: 0, np: 0, pages: 1, tir: null };
 let screenState = Object.assign({}, EMPTY_SCREEN_STATE);
 
 const formatNumber = number => number.toLocaleString('fr-FR');
@@ -178,20 +179,53 @@ function showOnlyForGameMaster(isGameMaster) {
   $('#bPrint').hidden = !isGameMaster;
 }
 
-function renderScreen() {
-  const isGameMaster = Monstres.estMJ();
-  showOnlyForGameMaster(isGameMaster);
-  if (!isGameMaster) return;
-  const level = partyLevel();
-  const players = playerCount();
-  $('#sLvl').innerHTML = numberOptionsHtml(20, level);
-  $('#sNp').innerHTML = numberOptionsHtml(8, players);
-  $('#ecran').innerHTML = [
+const sumOf = numbers => numbers.reduce((total, number) => total + number, 0);
+
+function lightestSplit(weights, sheetCount) {
+  if (sheetCount === 1) return { heaviest: sumOf(weights), sizes: [weights.length] };
+  let best = null;
+  for (let firstSize = 1; firstSize <= weights.length - sheetCount + 1; firstSize++) {
+    const rest = lightestSplit(weights.slice(firstSize), sheetCount - 1);
+    const heaviest = Math.max(sumOf(weights.slice(0, firstSize)), rest.heaviest);
+    if (!best || heaviest < best.heaviest) best = { heaviest, sizes: [firstSize, ...rest.sizes] };
+  }
+  return best;
+}
+
+function splitIntoBalancedSheets(panels, weights, sheetCount) {
+  const { sizes } = lightestSplit(weights, Math.min(sheetCount, panels.length));
+  let start = 0;
+  return sizes.map(size => panels.slice(start, start += size));
+}
+
+const sheetsHtml = sheets => sheets.map(sheet => `<div class="feuille">${sheet.join('')}</div>`).join('');
+
+function screenPanelsHtml(level, players) {
+  return [
     panelHtml('Le groupe', '#2f6fd0', partyPanelBody(partyMembers())),
     budgetPanelHtml(level, players),
     panelHtml('Rencontres rapides', '#8b1e3f', encountersPanelBody()),
     ...referencePanelsHtml()
-  ].join('');
+  ];
+}
+
+const renderedPanelHeights = () => $$('#ecran .box').map(panel => panel.offsetHeight);
+
+function renderSheets() {
+  const panels = screenPanelsHtml(partyLevel(), playerCount());
+  $('#ecran').dataset.pages = screenState.pages;
+  $('#ecran').innerHTML = sheetsHtml([panels]);
+  if (screenState.pages > 1) $('#ecran').innerHTML = sheetsHtml(splitIntoBalancedSheets(panels, renderedPanelHeights(), screenState.pages));
+}
+
+function renderScreen() {
+  const isGameMaster = Monstres.estMJ();
+  showOnlyForGameMaster(isGameMaster);
+  if (!isGameMaster) return;
+  $('#sLvl').innerHTML = numberOptionsHtml(20, partyLevel());
+  $('#sNp').innerHTML = numberOptionsHtml(8, playerCount());
+  $('#sPages').innerHTML = numberOptionsHtml(MAX_PRINTED_PAGES, screenState.pages);
+  renderSheets();
 }
 
 function changeScreenSetting(key, value) {
@@ -200,6 +234,12 @@ function changeScreenSetting(key, value) {
   Persos.save();
   renderScreen();
   drawEncountersWhenBestiaryLoaded();
+}
+
+function changePrintedPages(pages) {
+  screenState.pages = pages;
+  Persos.save();
+  renderSheets();
 }
 
 function loadEncountersForGameMaster() {
@@ -216,6 +256,7 @@ function applySavedScreen(savedState) {
 
 $('#sLvl').onchange = event => changeScreenSetting('lvl', +event.target.value);
 $('#sNp').onchange = event => changeScreenSetting('np', +event.target.value);
+$('#sPages').onchange = event => changePrintedPages(+event.target.value);
 $('#bTir').onclick = drawEncountersWhenBestiaryLoaded;
 $('#bPrint').onclick = () => window.print();
 Persos.init({ gameMaster: true, part: 'ecranmj', mount: $('#persos'), msg: showMessage, collect: () => screenState, apply: applySavedScreen, onName: () => applySavedScreen(screenState) });
