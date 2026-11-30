@@ -38,7 +38,7 @@ const REST_RULES = [['Repos court', '1 h : dépenser des dés de vie'], ['Repos 
 
 const MAX_PRINTED_PAGES = 4;
 const PAGE_CONTENT_SIZE_MM = { portrait: [196, 283], paysage: [283, 196] };
-const PAGE_HEIGHT_SAFETY = 0.92;
+const PAGE_HEIGHT_SAFETY = 0.98;
 const COLUMN_GAP_PX = 6;
 const COLUMN_CHOICES = [2, 3, 4];
 const MIN_COLUMN_WIDTH_PX = 200;
@@ -220,17 +220,41 @@ function clearScreenVariables() {
   $('#ecran').removeAttribute('style');
 }
 
-function pagesNeeded(columns, fontSize, pageSize) {
-  const columnWidth = (pageSize.width - COLUMN_GAP_PX * (columns - 1)) / columns;
-  setScreenVariables({ '--col-w': columnWidth + 'px', '--fs': fontSize + 'px' });
-  return Math.ceil($('#ecran').scrollHeight / (pageSize.height * columns));
+function newPrintedSheet() {
+  const sheet = document.createElement('div');
+  sheet.className = 'feuille';
+  $('#ecran').appendChild(sheet);
+  return sheet;
 }
 
-function largestFittingFontSize(columns, pages, pageSize) {
+const overflows = sheet => sheet.scrollWidth > sheet.clientWidth + 1 || sheet.scrollHeight > sheet.clientHeight + 1;
+
+function placeModule(module, sheet) {
+  sheet.appendChild(module);
+  if (!overflows(sheet) || sheet.children.length === 1) return sheet;
+  const nextSheet = newPrintedSheet();
+  nextSheet.appendChild(module);
+  return nextSheet;
+}
+
+function paginateModules(modules) {
+  $('#ecran').innerHTML = '';
+  let sheet = newPrintedSheet();
+  modules.forEach(module => { sheet = placeModule(module, sheet); });
+  const sheets = $$('#ecran .feuille');
+  return sheets.some(overflows) ? Infinity : sheets.length;
+}
+
+function pagesNeeded(columns, fontSize, modules) {
+  setScreenVariables({ '--cols': columns, '--fs': fontSize + 'px' });
+  return paginateModules(modules);
+}
+
+function largestFittingFontSize(columns, pages, modules) {
   let [smallest, largest] = FONT_SIZE_RANGE_PX;
   for (let step = 0; step < FONT_SEARCH_STEPS; step++) {
     const middle = (smallest + largest) / 2;
-    if (pagesNeeded(columns, middle, pageSize) <= pages) smallest = middle;
+    if (pagesNeeded(columns, middle, modules) <= pages) smallest = middle;
     else largest = middle;
   }
   return smallest;
@@ -241,10 +265,10 @@ function readabilityScore(layout, pageSize) {
   return Math.min(1, charactersPerLine / MIN_CHARACTERS_PER_LINE) * layout.fontSize;
 }
 
-function bestPrintLayout(pageSize, pages) {
+function bestPrintLayout(pageSize, pages, modules) {
   const possibleColumns = COLUMN_CHOICES.filter(columns => pageSize.width / columns >= MIN_COLUMN_WIDTH_PX);
   return possibleColumns
-    .map(columns => ({ columns, fontSize: largestFittingFontSize(columns, pages, pageSize) }))
+    .map(columns => ({ columns, fontSize: largestFittingFontSize(columns, pages, modules) }))
     .reduce((best, layout) => readabilityScore(layout, pageSize) > readabilityScore(best, pageSize) ? layout : best);
 }
 
@@ -254,17 +278,18 @@ function printablePageSize() {
 }
 
 function fitPrintLayout() {
+  const pageSize = printablePageSize();
+  const modules = $$('#ecran .box:not(.off)');
   document.body.classList.add('imprime');
-  $('#ecran').classList.add('mesure');
-  const layout = bestPrintLayout(printablePageSize(), screenState.pages);
-  $('#ecran').classList.remove('mesure');
-  clearScreenVariables();
-  setScreenVariables({ '--cols': layout.columns, '--fs': layout.fontSize + 'px' });
+  setScreenVariables({ '--page-w': pageSize.width + 'px', '--page-h': pageSize.height + 'px' });
+  const layout = bestPrintLayout(pageSize, screenState.pages, modules);
+  pagesNeeded(layout.columns, layout.fontSize, modules);
 }
 
 function leavePrintLayout() {
   document.body.classList.remove('imprime');
   clearScreenVariables();
+  renderPanels();
 }
 
 function renderScreen() {

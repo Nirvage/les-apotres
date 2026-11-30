@@ -47,8 +47,9 @@
 }
 .ecran[data-orientation="paysage"]{page:paysage}
 .ecran[data-orientation="portrait"]{page:portrait}
-.imprime .ecran{--cols:3;--fs:10px;columns:var(--cols);column-gap:6px;column-fill:auto;margin:0}
-.imprime .ecran.mesure{width:var(--col-w);columns:1}
+.imprime .ecran{--cols:3;--fs:10px;columns:auto;margin:0}
+.imprime .feuille{width:var(--page-w);height:var(--page-h);columns:var(--cols);column-gap:6px;column-fill:auto;overflow:hidden;break-after:page}
+.imprime .feuille:last-child{break-after:auto}
 .imprime .panel{box-shadow:none;border-radius:0;border-top-width:2px}
 .imprime .box{display:block;break-inside:auto;margin:0 0 calc(var(--fs) * .5);padding-bottom:3px;border:1px solid #c9cce0}
 .imprime .box.off,.imprime .garder{display:none}
