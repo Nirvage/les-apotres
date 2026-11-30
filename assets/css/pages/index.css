@@ -47,7 +47,7 @@ header p{margin:8px 0 0;color:#d9defa}
 footer{color:#b9bfe6;font-size:12px}
 footer{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 footer p{margin:0}
-.apk{display:inline-block;padding:8px 16px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-weight:600;font-size:14px;text-decoration:none}
-.apk:hover,.apk:focus-visible{background:#ffffff14;outline:2px solid var(--gold)}
-@media (display-mode:standalone){.apk{display:none}}
+.install{padding:8px 16px;border:1px solid var(--gold);border-radius:8px;background:transparent;color:var(--gold);font-weight:600;font-size:14px;cursor:pointer}
+.install:hover,.install:focus-visible{background:#ffffff14;outline:2px solid var(--gold)}
+.install[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}

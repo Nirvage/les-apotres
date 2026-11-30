@@ -324,3 +324,23 @@ $('#bShare').onclick = openShareDialog;
 $('#bPrintAll').onclick = printWholeCharacter;
 importCharacterFromSharedLink();
 window.addEventListener('hashchange', importCharacterFromSharedLink);
+
+let deferredInstallPrompt = null;
+
+function offerAppInstall(event) {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  $('#bInstall').hidden = false;
+}
+
+async function installApp() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  $('#bInstall').hidden = true;
+}
+
+window.addEventListener('beforeinstallprompt', offerAppInstall);
+window.addEventListener('appinstalled', () => { $('#bInstall').hidden = true; });
+$('#bInstall').onclick = installApp;
