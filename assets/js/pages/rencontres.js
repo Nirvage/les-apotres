@@ -38,7 +38,7 @@ const partySize = () => Math.max(1, encounterState.g.length);
 function takePartyFromPlayers(quiet) {
   const players = Monstres.joueurs();
   if (!players.length) {
-    if (!quiet) notify('Aucun personnage joueur : saisis le groupe dans le suivi de combat ou crée leurs fiches');
+    if (!quiet) notify('Aucun personnage joueur : ajoute-les à la campagne ou saisis le groupe dans le suivi de combat');
     return false;
   }
   encounterState.g = players.map(player => ({ nom: player.nom, niv: player.niveau }));
@@ -170,7 +170,7 @@ function addPartyMember() {
 function replacePartyWithPlayers() {
   if (!takePartyFromPlayers()) return;
   saveAndRender();
-  notify('Groupe repris des personnages joueurs (niveaux saisis dans le suivi de combat ou sur leur fiche)');
+  notify('Groupe repris des personnages joueurs de la campagne');
 }
 
 function setWholePartyLevel(event) {

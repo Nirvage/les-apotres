@@ -130,7 +130,7 @@ function numberOptionsHtml(count, selectedValue) {
 }
 
 function partyPanelBody(party) {
-  if (!party.length) return '<p class="vide">Aucun personnage joueur : saisis le groupe dans le <a href="suivi-combat.html">suivi de combat</a> (ou crée leurs fiches depuis l’accueil).</p>';
+  if (!party.length) return '<p class="vide">Aucun personnage joueur : ajoute-les sur la page <a href="campagne.html">Campagnes</a>.</p>';
   const rows = party.map(member => [member.nom + (member.cl ? ' (' + member.cl + ')' : ''), member.niv, member.ca ?? '–', member.pv || '–', member.init == null ? '–' : signed(member.init), member.pp ?? '–']);
   return tableHtml(['Personnage', 'Niv', 'CA', 'PV', 'Init', 'Perc'], rows, [1, 2, 3, 4, 5]);
 }

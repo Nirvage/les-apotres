@@ -22,7 +22,6 @@ const UNCONSCIOUS = 'Inconscient';
 const MAX_EXHAUSTION = 6;
 const MAX_MONSTERS_PER_ADD = 30;
 const COMBAT_STORAGE_KEY = 'dnd_combat_v1';
-const CHARACTERS_STORAGE_KEY = 'dnd_persos_v1';
 const PARTY_STORAGE_KEY = 'dnd_groupe_v1';
 const MESSAGE_DURATION_MS = 6000;
 const PARTY_MAIN_FIELDS = [['niveau', 'Niveau'], ['ca', 'CA'], ['pvmax', 'PV max']];
@@ -152,46 +151,6 @@ function addPlayerCharacters() {
   missing.forEach(player => combat.list.push({ id: newCombatantId(), type: 'pj', m: '', nom: player.nom, init: null, ib: player.init, ca: player.ca, pp: player.pp, pv: player.pv || player.pvmax, pvmax: player.pvmax, tmp: 0, et: {}, conc: false, note: '' }));
   saveAndRender();
   notify(missing.length + ' personnage' + plural(missing.length) + ' ajouté' + plural(missing.length) + ' : saisis leur jet d’initiative');
-}
-
-function savedCharacters() {
-  try { return JSON.parse(localStorage.getItem(CHARACTERS_STORAGE_KEY)); } catch (error) { return undefined; }
-}
-
-function companionCombatant(familiar, owner) {
-  const maximum = parseInt(familiar.pvmax, 10) || 0;
-  const hitPoints = parseInt(familiar.pv, 10);
-  const armorClass = parseInt(familiar.ca, 10);
-  const initiativeBonus = parseInt(String(familiar.init || '').replace('−', '-'), 10);
-  const name = (familiar.surnom || familiar.n) + ' (' + owner.nom + ')';
-  return { id: newCombatantId(), type: 'fam', m: '', fm: familiar.n, pj: owner.nom, nom: name, init: null, ib: isNaN(initiativeBonus) ? 0 : initiativeBonus, ca: isNaN(armorClass) ? null : armorClass, pv: isNaN(hitPoints) ? maximum : hitPoints, pvmax: maximum, tmp: parseInt(familiar.tmp, 10) || 0, et: {}, conc: false, note: '' };
-}
-
-function missingCompanions(present) {
-  const store = savedCharacters();
-  const missing = [];
-  (store && Array.isArray(store.ordre) ? store.ordre : []).forEach(id => {
-    const owner = store.persos[id];
-    if (!owner || String(owner.nom).trim().toLowerCase() === 'mj') return;
-    ((owner.familiers && owner.familiers.data && owner.familiers.data.familiers) || []).forEach(familiar => {
-      if (!familiar || typeof familiar !== 'object') return;
-      const name = (familiar.surnom || familiar.n) + ' (' + owner.nom + ')';
-      if (!present.has(name)) missing.push(companionCombatant(familiar, owner));
-    });
-  });
-  return missing;
-}
-
-function addCompanions() {
-  const present = new Set(combat.list.filter(combatant => combatant.type === 'fam').map(combatant => combatant.nom));
-  const missing = missingCompanions(present);
-  if (!missing.length) {
-    notify(present.size ? 'Les familiers et montures sont déjà dans le combat' : 'Aucun familier ni monture : les joueurs les choisissent dans la page des familiers');
-    return;
-  }
-  combat.list.push(...missing);
-  saveAndRender();
-  notify(missing.length + ' créature' + plural(missing.length) + ' ajoutée' + plural(missing.length) + ' : saisis leur initiative (un compagnon ou une monture contrôlée agit au tour de son maître)');
 }
 
 function rollPlayerInitiatives() {
@@ -480,13 +439,12 @@ function damageOnEnter(event) {
 
 const partyNumberFieldHtml = (field, label, value, placeholder) => `<label><small>${label}</small><input type="number" inputmode="numeric" data-gf="${field}" value="${value ?? ''}" placeholder="${placeholder ?? ''}" aria-label="${label}"></label>`;
 
-function partyMemberHtml(member, index, sheets, players) {
+function partyMemberHtml(member, index, players) {
   const key = Monstres.norm(member.nom || '');
-  const sheet = sheets.find(candidate => Monstres.norm(candidate.nom) === key) || {};
   const player = players.find(candidate => Monstres.norm(candidate.nom) === key);
   const abilities = player ? player.car : {};
-  const mainFields = PARTY_MAIN_FIELDS.map(([field, label]) => partyNumberFieldHtml(field, label, member[field], sheet[field])).join('');
-  const abilityFields = Monstres.CAR.map(key => partyNumberFieldHtml(key, ABILITY_LABELS[key] + (abilities[key] ? ' ' + signed(Monstres.cmod(abilities[key])) : ''), member[key], sheet.car && sheet.car[key])).join('');
+  const mainFields = PARTY_MAIN_FIELDS.map(([field, label]) => partyNumberFieldHtml(field, label, member[field])).join('');
+  const abilityFields = Monstres.CAR.map(key => partyNumberFieldHtml(key, ABILITY_LABELS[key] + (abilities[key] ? ' ' + signed(Monstres.cmod(abilities[key])) : ''), member[key])).join('');
   const summary = player ? `<div class="gs">Initiative <b>${signed(player.init)}</b>${player.pp != null ? ' · Perception passive <b>' + player.pp + '</b>' : ''}</div>` : '';
   return `<div class="gw" data-g="${index}"><div class="g1"><label><small>Nom</small><input data-gf="nom" value="${escapeHtml(member.nom || '')}" placeholder="Nom du personnage" aria-label="Nom"></label>`
     + mainFields
@@ -498,12 +456,9 @@ function partyMemberHtml(member, index, sheets, players) {
 
 function renderParty() {
   const party = Monstres.groupe();
-  const sheets = Monstres.fiches();
   const players = Monstres.joueurs();
-  const namesInParty = new Set(party.map(member => Monstres.norm(member.nom || '')));
-  $('#grpL').innerHTML = party.map((member, index) => partyMemberHtml(member, index, sheets, players)).join('');
+  $('#grpL').innerHTML = party.map((member, index) => partyMemberHtml(member, index, players)).join('');
   $('#grpN').textContent = players.length ? players.length + ' personnage' + plural(players.length) : 'à saisir';
-  $('#bGFi').hidden = !sheets.some(sheet => !namesInParty.has(Monstres.norm(sheet.nom)));
 }
 
 function syncPlayersInCombat() {
@@ -536,22 +491,6 @@ function addPartyMember() {
   saveParty(party);
   const nameInputs = document.querySelectorAll('#grpL [data-gf=nom]');
   if (nameInputs.length) nameInputs[nameInputs.length - 1].focus();
-}
-
-function partyMemberFromSheet(sheet) {
-  const member = { nom: sheet.nom, niveau: sheet.niveau, ca: sheet.ca, pvmax: sheet.pvmax || null, pp: sheet.pp };
-  Monstres.CAR.forEach(key => { if (sheet.car[key]) member[key] = sheet.car[key]; });
-  member.binit = sheet.init - (member.dex ? Monstres.cmod(member.dex) : 0) || null;
-  return member;
-}
-
-function addPartyFromSheets() {
-  const party = Monstres.groupe();
-  const namesInParty = new Set(party.map(member => Monstres.norm(member.nom || '')));
-  const missing = Monstres.fiches().filter(sheet => !namesInParty.has(Monstres.norm(sheet.nom)));
-  missing.forEach(sheet => party.push(partyMemberFromSheet(sheet)));
-  saveParty(party);
-  notify(missing.length + ' personnage' + plural(missing.length) + ' repris des fiches');
 }
 
 function renamePlayerInCombat(previousName, newName) {
@@ -625,7 +564,6 @@ $('#bAddM').onclick = addTypedMonsters;
 $('#aM').addEventListener('keydown', event => { if (event.key === 'Enter') $('#bAddM').click(); });
 $('#bAddO').onclick = addOtherCombatant;
 $('#bPJ').onclick = addPlayerCharacters;
-$('#bFam').onclick = addCompanions;
 $('#bRollPJ').onclick = rollPlayerInitiatives;
 $('#bRoll').onclick = rerollMonsterInitiatives;
 $('#bNew').onclick = startNewCombat;
@@ -635,7 +573,6 @@ document.addEventListener('click', handleCardClick);
 document.addEventListener('change', handleCardFieldChange);
 document.addEventListener('keydown', damageOnEnter);
 $('#bGAdd').onclick = addPartyMember;
-$('#bGFi').onclick = addPartyFromSheets;
 $('#grpL').addEventListener('change', editPartyMember);
 $('#grpL').addEventListener('click', removePartyMember);
 addEventListener('storage', event => { if (event.key === PARTY_STORAGE_KEY && Monstres.estMJ()) renderParty(); });

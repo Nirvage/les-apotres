@@ -31,9 +31,9 @@
 <div id="mj" hidden>
  <details class="panel grp" id="grp">
   <summary>Le groupe <small id="grpN"></small></summary>
-  <p class="i">Saisis ici les personnages de tes joueurs, même sans leur fiche. L’initiative vaut le modificateur de Dextérité plus un éventuel bonus en plus (don Vigilant…), la Perception passive 10 + le modificateur de Sagesse si tu ne la saisis pas. Le suivi de combat, le calculateur de rencontres et l’écran du MJ s’en servent. Une valeur laissée vide est reprise de la fiche du personnage si elle existe dans ce navigateur.</p>
+  <p class="i">Les personnages joueurs de la campagne en cours (aussi modifiables sur la page <a href="campagne.html">Campagnes</a>). L’initiative vaut le modificateur de Dextérité plus un éventuel bonus en plus (don Vigilant…), la Perception passive 10 + le modificateur de Sagesse si tu ne la saisis pas. Le suivi de combat, le calculateur de rencontres et l’écran du MJ s’en servent.</p>
   <div id="grpL"></div>
-  <div class="btns"><button class="b" id="bGAdd" style="--c:#2e9e5b">+ Personnage</button><button class="b" id="bGFi" hidden>Reprendre les fiches de ce navigateur</button></div>
+  <div class="btns"><button class="b" id="bGAdd" style="--c:#2e9e5b">+ Personnage</button></div>
  </details>
  <section class="panel">
   <h2>Ajouter des combattants</h2>
@@ -52,7 +52,6 @@
   </div>
   <div class="btns">
    <button class="b" id="bPJ" style="--c:#2e9e5b">Ajouter les personnages joueurs</button>
-   <button class="b" id="bFam" style="--c:#12968f">Ajouter leurs familiers et montures</button>
    <button class="b" id="bRoll">Relancer l’initiative des monstres</button>
    <button class="b" id="bRollPJ" style="--c:#2e9e5b" title="d20 + bonus d’initiative, pour les personnages et familiers dont l’initiative n’est pas saisie">Lancer l’initiative des personnages</button>
    <button class="b" id="bNew" style="--c:#c8402f">Nouveau combat</button>
@@ -70,9 +69,10 @@
 </div>
 </div>
 <script src="assets/js/persos.js?v=20261130a"></script>
-<script src="assets/js/monstres.js?v=20261130a"></script>
+<script src="assets/js/campagnes.js?v=20261130b"></script>
+<script src="assets/js/monstres.js?v=20261130b"></script>
 <script src="assets/js/page-utils.js?v=20261109l"></script>
-<script src="assets/js/pages/suivi-combat.js?v=20261130a"></script>
+<script src="assets/js/pages/suivi-combat.js?v=20261130b"></script>
 <script src="assets/js/recherche.js?v=20261109l"></script>
 <script src="assets/js/sw-register.js?v=20261022s"></script>
 </body>

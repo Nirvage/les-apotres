@@ -9,8 +9,6 @@ const DEFAULT_CREATURE_COLOR = '#2a3170';
 const ABILITY_LABELS = ['FOR', 'DEX', 'CON', 'INT', 'SAG', 'CHA'];
 const ABILITY_KEYS = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
 const FRACTIONAL_CHALLENGE_LABELS = { 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' };
-const PARTY_STORAGE_KEY = 'dnd_groupe_v1';
-const CHARACTERS_STORAGE_KEY = 'dnd_persos_v1';
 const COMBAT_QUEUE_STORAGE_KEY = 'dnd_combat_ajout_v1';
 const GAME_MASTER_NAME = 'mj';
 const XP_BUDGET_BY_LEVEL = [null, [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100],
@@ -149,10 +147,6 @@ function loadBestiary() {
     .then(indexBestiary);
 }
 
-function readJsonFromStorage(key) {
-  try { return JSON.parse(localStorage.getItem(key)); } catch (error) { return undefined; }
-}
-
 function withInitiativeBonusFromOldFormat(member) {
   if (typeof member.init === 'number' && member.binit == null && member.dex == null) member.binit = member.init;
   delete member.init;
@@ -160,115 +154,47 @@ function withInitiativeBonusFromOldFormat(member) {
 }
 
 function partyMembers() {
-  const stored = readJsonFromStorage(PARTY_STORAGE_KEY);
-  return (Array.isArray(stored) ? stored : []).filter(member => member && typeof member === 'object').map(withInitiativeBonusFromOldFormat);
+  return Campagnes.players().filter(member => member && typeof member === 'object').map(withInitiativeBonusFromOldFormat);
 }
 
 function saveParty(members) {
-  try {
-    localStorage.setItem(PARTY_STORAGE_KEY, JSON.stringify(members));
-    return true;
-  } catch (error) {
-    return false;
-  }
+  Campagnes.setPlayers(members);
+  return true;
 }
 
 function isGameMasterName(name) {
   return String(name).trim().toLowerCase() === GAME_MASTER_NAME;
 }
 
-function sheetNumber(sheetData, field, fallback) {
-  const value = parseInt(sheetData[field], 10);
-  return isNaN(value) ? fallback : value;
-}
-
-function sheetAbilityScores(sheetData, derived) {
-  const scores = {};
-  ABILITY_KEYS.forEach(ability => {
-    const score = derived.tot && derived.tot[ability] || sheetNumber(sheetData, 'ab_' + ability, 0);
-    if (score) scores[ability] = score;
-  });
-  return scores;
-}
-
-function passivePerceptionFromSheet(derived) {
-  if (typeof derived.pp === 'number') return derived.pp;
-  return derived.tot && derived.tot.sag ? 10 + abilityModifier(derived.tot.sag) : null;
-}
-
-function characterSummaryFromSheet(character) {
-  const sheetData = character.fiche && character.fiche.data || {};
-  const derived = sheetData.derive || {};
-  const maxHitPoints = sheetNumber(sheetData, 'pvmax', 0);
-  return {
-    id: character.id, nom: character.nom, car: sheetAbilityScores(sheetData, derived), cl: derived.cl || sheetData.classe || '',
-    niveau: Math.min(20, Math.max(1, sheetNumber(sheetData, 'niveau', 1))), pvmax: maxHitPoints, pv: sheetNumber(sheetData, 'pv', maxHitPoints),
-    init: typeof derived.init === 'number' ? derived.init : abilityModifier(sheetNumber(sheetData, 'ab_dex', 10)) + sheetNumber(sheetData, 'b_init', 0),
-    ca: typeof derived.ca === 'number' ? derived.ca : null,
-    pp: passivePerceptionFromSheet(derived)
-  };
-}
-
-function charactersFromSheets() {
-  const store = readJsonFromStorage(CHARACTERS_STORAGE_KEY);
-  if (!store || !store.persos || !Array.isArray(store.ordre)) return [];
-  return store.ordre.map(characterId => store.persos[characterId])
-    .filter(character => character && !isGameMasterName(character.nom))
-    .map(characterSummaryFromSheet);
-}
-
 const numberOrNull = value => typeof value === 'number' && !isNaN(value) ? value : null;
 
-function takeMatchingSheet(sheets, name) {
-  const position = sheets.findIndex(sheet => normalize(sheet.nom) === normalize(name));
-  return position >= 0 ? sheets.splice(position, 1)[0] : {};
-}
-
-function mergedAbilityScores(member, sheet) {
+function memberAbilityScores(member) {
   const scores = {};
-  ABILITY_KEYS.forEach(ability => {
-    const score = numberOrNull(member[ability]) != null ? member[ability] : sheet.car && sheet.car[ability];
-    if (score) scores[ability] = score;
-  });
+  ABILITY_KEYS.forEach(ability => { if (numberOrNull(member[ability]) != null) scores[ability] = member[ability]; });
   return scores;
 }
 
-function mergedInitiative(member, sheet, scores) {
-  if (numberOrNull(member.dex) != null || numberOrNull(member.binit) != null) {
-    return (numberOrNull(member.dex) != null ? abilityModifier(member.dex) : 0) + (member.binit || 0);
-  }
-  if (numberOrNull(sheet.init) != null) return sheet.init;
-  return scores.dex ? abilityModifier(scores.dex) : 0;
+function memberInitiative(member, scores) {
+  return (scores.dex ? abilityModifier(scores.dex) : 0) + (member.binit || 0);
 }
 
-function mergedPassivePerception(member, sheet, scores) {
+function memberPassivePerception(member, scores) {
   if (numberOrNull(member.pp) != null) return member.pp;
-  if (numberOrNull(member.sag) != null) return 10 + abilityModifier(member.sag);
-  if (numberOrNull(sheet.pp) != null) return sheet.pp;
   return scores.sag ? 10 + abilityModifier(scores.sag) : null;
 }
 
-function playerFromPartyMember(member, sheet, name) {
-  const maxHitPoints = numberOrNull(member.pvmax) != null ? member.pvmax : sheet.pvmax || 0;
-  const scores = mergedAbilityScores(member, sheet);
-  const enteredByGameMaster = numberOrNull(member.pvmax) != null;
+function playerFromPartyMember(member, name) {
+  const maxHitPoints = numberOrNull(member.pvmax) || 0;
+  const scores = memberAbilityScores(member);
   return {
-    nom: name, cl: member.cl || sheet.cl || '', car: scores, niveau: Math.min(20, Math.max(1, numberOrNull(member.niveau) || sheet.niveau || 1)),
-    pvmax: maxHitPoints, pv: enteredByGameMaster || sheet.pv == null ? maxHitPoints : sheet.pv,
-    init: mergedInitiative(member, sheet, scores), ca: numberOrNull(member.ca) != null ? member.ca : numberOrNull(sheet.ca),
-    pp: mergedPassivePerception(member, sheet, scores), mj: true
+    id: member.id, nom: name, cl: member.cl || '', car: scores, niveau: Math.min(20, Math.max(1, numberOrNull(member.niveau) || 1)),
+    pvmax: maxHitPoints, pv: maxHitPoints, init: memberInitiative(member, scores), ca: numberOrNull(member.ca),
+    pp: memberPassivePerception(member, scores), mj: true
   };
 }
 
 function players() {
-  const sheets = charactersFromSheets();
-  const partyPlayers = [];
-  partyMembers().forEach(member => {
-    const name = String(member.nom || '').trim();
-    if (!name) return;
-    partyPlayers.push(playerFromPartyMember(member, takeMatchingSheet(sheets, name), name));
-  });
-  return partyPlayers.concat(sheets);
+  return partyMembers().filter(member => String(member.nom || '').trim()).map(member => playerFromPartyMember(member, String(member.nom).trim()));
 }
 
 function activeCharacterIsGameMaster() {
@@ -300,7 +226,7 @@ window.Monstres = {
   load: loadBestiary, get: name => monstersByName[name], all: () => bestiary || [], block: statBlockHtml,
   esc: escapeHtml, norm: normalize, col: creatureColor, tbase: baseCreatureType, xp: experiencePoints, fpl: challengeLabel,
   pv: parseHitPoints, rollPV: rollHitPoints, ca: armorClass, dex: dexterityModifier, init: initiativeBonus, rnd: randomBelow,
-  joueurs: players, fiches: charactersFromSheets, CAR: ABILITY_KEYS, cmod: abilityModifier, groupe: partyMembers, setGroupe: saveParty,
+  joueurs: players, CAR: ABILITY_KEYS, cmod: abilityModifier, groupe: partyMembers, setGroupe: saveParty,
   estMJ: activeCharacterIsGameMaster, BUDGET: XP_BUDGET_BY_LEVEL, envoyer: sendToCombatTracker, recevoir: receiveForCombatTracker
 };
 })();

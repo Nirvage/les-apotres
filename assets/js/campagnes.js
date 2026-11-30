@@ -2,6 +2,7 @@
 const CAMPAIGNS_PART = 'campagnes';
 const LEGACY_CALENDAR_PART = 'calendrier';
 const DEFAULT_CAMPAIGN_NAME = 'Ma campagne';
+const LEGACY_PARTY_STORAGE_KEY = 'dnd_groupe_v1';
 
 let campaignState = { liste: [], cur: null };
 
@@ -18,10 +19,29 @@ function legacyCalendarOf(character) {
   return saved && saved.data && saved.data.cal ? saved.data : null;
 }
 
+function legacyParty() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(LEGACY_PARTY_STORAGE_KEY));
+    return Array.isArray(stored) ? stored.filter(member => member && typeof member === 'object') : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function playerWithId(player) {
+  if (!player.id) player.id = newId('j');
+  if (!Array.isArray(player.cartes)) player.cartes = [];
+  return player;
+}
+
+function normalizedPlayers(players) {
+  return Array.isArray(players) ? players.filter(player => player && typeof player === 'object').map(playerWithId) : [];
+}
+
 function normalizedCampaign(campaign) {
   return {
     id: campaign.id || newId('c'), nom: String(campaign.nom || DEFAULT_CAMPAIGN_NAME),
-    pnjs: Array.isArray(campaign.pnjs) ? campaign.pnjs : [], pjs: Array.isArray(campaign.pjs) ? campaign.pjs : [],
+    pnjs: Array.isArray(campaign.pnjs) ? campaign.pnjs : [], pjs: normalizedPlayers(campaign.pjs),
     calendrier: campaign.calendrier || null
   };
 }
@@ -32,18 +52,26 @@ function firstCampaignFor(character) {
   return campaign;
 }
 
+function takeLegacyPartyInto(campaign) {
+  if (!campaign.pjs.length) campaign.pjs = normalizedPlayers(legacyParty());
+}
+
 function load(saved, character) {
   const data = saved && saved.data;
   const list = data && Array.isArray(data.liste) ? data.liste.map(normalizedCampaign) : [];
   if (!list.length) list.push(firstCampaignFor(character));
   const savedCurrentId = data && data.cur;
   const currentId = list.some(campaign => campaign.id === savedCurrentId) ? savedCurrentId : list[0].id;
-  campaignState = { liste: list, cur: currentId };
+  if (!(data && data.groupeRepris)) takeLegacyPartyInto(list.find(campaign => campaign.id === currentId));
+  campaignState = { liste: list, cur: currentId, groupeRepris: true };
 }
 
 function loadFromActiveCharacter() {
   const character = Persos.current();
-  load(character && character[CAMPAIGNS_PART], character);
+  const saved = character && character[CAMPAIGNS_PART];
+  const legacyPartyNotTakenYet = !(saved && saved.data && saved.data.groupeRepris);
+  load(saved, character);
+  if (legacyPartyNotTakenYet) save();
 }
 
 function payload() {
@@ -51,6 +79,7 @@ function payload() {
 }
 
 function save() {
+  if (!isGameMasterActive()) return;
   Persos.edit(character => { character[CAMPAIGNS_PART] = payload(); });
 }
 
@@ -79,6 +108,17 @@ function remove(campaignId) {
   save();
 }
 
+function players() {
+  loadFromActiveCharacter();
+  return current().pjs;
+}
+
+function setPlayers(list) {
+  loadFromActiveCharacter();
+  current().pjs = normalizedPlayers(list);
+  save();
+}
+
 function askNameAndCreate() {
   const name = prompt('Nom de la nouvelle campagne ?', '');
   if (name === null) return null;
@@ -96,7 +136,7 @@ function renderPicker(mount, onChange) {
 }
 
 window.Campagnes = {
-  load, loadFromActiveCharacter, payload, save, current, select, create, remove, renderPicker, newId,
+  load, loadFromActiveCharacter, payload, players, setPlayers, save, current, select, create, remove, renderPicker, newId,
   all: () => campaignState.liste,
   PART: CAMPAIGNS_PART
 };
