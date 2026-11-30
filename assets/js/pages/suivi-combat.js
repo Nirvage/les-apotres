@@ -71,6 +71,7 @@ function initiativeOrder() {
 function combatantColor(combatant) {
   if (combatant.type === 'pj') return '#2e9e5b';
   if (combatant.type === 'fam') return '#12968f';
+  if (combatant.type === 'pnj') return '#4a6b2e';
   return combatant.type === 'm' && Monstres.get(combatant.m) ? Monstres.col(Monstres.get(combatant.m)) : '#5d6b7a';
 }
 
@@ -133,6 +134,34 @@ function addOtherCombatant() {
   combat.list.push({ id: newCombatantId(), type: 'autre', m: '', nom: name, init: optionalNumberInput('#oI'), ib: 0, ca: optionalNumberInput('#oC'), pv: hitPoints, pvmax: hitPoints, tmp: 0, et: {}, conc: false, note: '' });
   ['#oN', '#oI', '#oC', '#oP'].forEach(selector => { $(selector).value = ''; });
   saveAndRender();
+}
+
+function campaignNonPlayers() {
+  Campagnes.loadFromActiveCharacter();
+  return Campagnes.current().pnjs.filter(character => String(character.nom || '').trim());
+}
+
+function fillNonPlayerSelect() {
+  const characters = campaignNonPlayers();
+  const select = $('#pnjChoix');
+  select.innerHTML = '';
+  characters.forEach(character => select.add(new Option(character.nom + (character.fiche ? ' (' + character.fiche.classe + ' niv. ' + character.fiche.niveau + ')' : ''), character.id)));
+  $('#addPnj').hidden = !characters.length;
+}
+
+function nonPlayerCombatant(character) {
+  const sheet = character.fiche;
+  const initiativeBonus = sheet ? sheet.init : 0;
+  const hitPoints = sheet ? sheet.pv : 0;
+  return { id: newCombatantId(), type: 'pnj', m: '', pnj: character.id, fiche: sheet || null, nom: character.nom, init: rollD20() + initiativeBonus, ib: initiativeBonus, ca: sheet ? sheet.ca.valeur : null, pv: hitPoints, pvmax: hitPoints, tmp: 0, et: {}, conc: false, note: '' };
+}
+
+function addNonPlayerCharacter() {
+  const character = campaignNonPlayers().find(candidate => candidate.id === $('#pnjChoix').value);
+  if (!character) return;
+  combat.list.push(nonPlayerCombatant(character));
+  saveAndRender();
+  notify(character.nom + ' rejoint le combat' + (character.fiche ? '' : ' : il n’a pas de fiche, saisis sa CA et ses PV'));
 }
 
 function addPlayerCharacters() {
@@ -235,6 +264,7 @@ function playerSideSubtitle(combatant) {
 
 function combatantSubtitle(combatant, monster) {
   if (isPlayerSide(combatant)) return playerSideSubtitle(combatant);
+  if (combatant.type === 'pnj') return 'PNJ' + (combatant.fiche ? ' · ' + combatant.fiche.classe + ' niv. ' + combatant.fiche.niveau : '');
   return monster ? `${monster.tail} · ${monster.typ} · FP ${monster.fp} · ${formatNumber(Monstres.xp(monster))} PX` : 'Autre combattant';
 }
 
@@ -260,10 +290,15 @@ function hitPointBarHtml(combatant) {
   return `<div class="hp" style="--hc:${hitPointColor(combatant)}"><i style="width:${Math.max(0, Math.min(100, combatant.pv / combatant.pvmax * 100))}%"></i></div>`;
 }
 
+function profileHtml(combatant, monster) {
+  return monster ? Monstres.block(monster) : GenerateurFiche.html(combatant.fiche);
+}
+
 function combatantCardHtml(combatant) {
   const monster = monsterOf(combatant);
   const outOfFight = isOutOfFight(combatant);
-  const profileButton = monster ? `<button class="b" data-a="det">${openStatBlocks.has(combatant.id) ? 'Masquer le profil' : 'Profil'}</button>` : '';
+  const hasProfile = monster || combatant.fiche;
+  const profileButton = hasProfile ? `<button class="b" data-a="det">${openStatBlocks.has(combatant.id) ? 'Masquer le profil' : 'Profil'}</button>` : '';
   return `<div class="cb${combatant.id === combat.tour ? ' on' : ''}${outOfFight ? ' ko' : ''}" data-id="${combatant.id}" style="--c:${combatantColor(combatant)}">
   <div class="l1"><input class="ini" type="number" inputmode="numeric" data-f="init" value="${combatant.init ?? ''}" placeholder="?" aria-label="Initiative" title="Initiative (bonus ${combatant.ib >= 0 ? '+' : ''}${combatant.ib || 0})">
    <div class="nm"><input data-f="nom" value="${escapeHtml(combatant.nom)}" aria-label="Nom"><small>${escapeHtml(combatantSubtitle(combatant, monster))}${outOfFight ? ' · <b>hors de combat</b>' : ''}</small></div>
@@ -276,7 +311,7 @@ function combatantCardHtml(combatant) {
   <div class="fb">${escapeHtml(lastHitPointChange[combatant.id] || '')}</div>
   <div class="ets">${conditionChipsHtml(combatant)}</div>
   ${paletteOrNoteHtml(combatant)}
-  ${monster && openStatBlocks.has(combatant.id) ? `<div class="det">${Monstres.block(monster)}</div>` : ''}
+  ${hasProfile && openStatBlocks.has(combatant.id) ? `<div class="det">${profileHtml(combatant, monster)}</div>` : ''}
   </div>`;
 }
 
@@ -552,6 +587,7 @@ function startForGameMaster() {
   if (bestiaryRequested || !Monstres.estMJ()) return;
   bestiaryRequested = true;
   renderParty();
+  fillNonPlayerSelect();
   $('#grp').open = !Monstres.joueurs().length;
   Monstres.load().then(bestiary => {
     $('#dlM').innerHTML = bestiary.map(monster => `<option value="${escapeHtml(monster.n)}">FP ${escapeHtml(monster.fp)} · ${escapeHtml(monster.typ)}</option>`).join('');
@@ -563,6 +599,7 @@ function startForGameMaster() {
 $('#bAddM').onclick = addTypedMonsters;
 $('#aM').addEventListener('keydown', event => { if (event.key === 'Enter') $('#bAddM').click(); });
 $('#bAddO').onclick = addOtherCombatant;
+$('#bAddPnj').onclick = addNonPlayerCharacter;
 $('#bPJ').onclick = addPlayerCharacters;
 $('#bRollPJ').onclick = rollPlayerInitiatives;
 $('#bRoll').onclick = rerollMonsterInitiatives;
