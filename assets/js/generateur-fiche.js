@@ -7,6 +7,13 @@ const BACKGROUND_BONUSES = [2, 1];
 const EXTRA_ATTACK_LEVELS = [5];
 const SUBCLASS_LEVEL = 3;
 const FULL_CASTER_SLOTS = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+const THIRD_CASTER_SLOTS = [[], [], [2], [3], [3], [3], [4, 2], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1]];
+const THIRD_CASTER_PREPARED_SPELLS = [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13];
+const SUBCLASS_CASTERS = {
+  Guerrier: { motif: /occulte/i, carac: 'int', liste: 'magicien', sortsMineurs: [0, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3] },
+  Roublard: { motif: /arcanique/i, carac: 'int', liste: 'magicien', sortsMineurs: [0, 0, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4] },
+  Moine: { motif: /mystique/i, carac: 'sag', sortsMineurs: [0, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3] }
+};
 const PACT_SLOTS = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];
 const MARTIAL_ARTS_DIE_BY_TIER = [[17, 12], [11, 10], [5, 8], [1, 6]];
 const FIGHTER_ATTACKS_BY_LEVEL = [[20, 4], [11, 3], [5, 2], [1, 1]];
@@ -65,10 +72,16 @@ function raiseFirstAbilityBelowCap(scores, priorities, amount) {
   if (ability) scores[ability] = Math.min(ABILITY_CAP, scores[ability] + amount);
 }
 
-function abilityScoresFor(characterClass, level) {
-  const scores = rolledScoresByPriority(characterClass.priorites);
-  BACKGROUND_BONUSES.forEach((bonus, rank) => { scores[characterClass.priorites[rank]] = Math.min(ABILITY_CAP, scores[characterClass.priorites[rank]] + bonus); });
-  ABILITY_INCREASE_LEVELS.filter(increaseLevel => level >= increaseLevel).forEach(() => raiseFirstAbilityBelowCap(scores, characterClass.priorites, 2));
+function prioritiesFor(characterClass, subclassCaster) {
+  if (!subclassCaster) return characterClass.priorites;
+  const others = characterClass.priorites.filter(ability => ability !== subclassCaster.carac);
+  return [others[0], subclassCaster.carac, ...others.slice(1)];
+}
+
+function abilityScoresFor(priorities, level) {
+  const scores = rolledScoresByPriority(priorities);
+  BACKGROUND_BONUSES.forEach((bonus, rank) => { scores[priorities[rank]] = Math.min(ABILITY_CAP, scores[priorities[rank]] + bonus); });
+  ABILITY_INCREASE_LEVELS.filter(increaseLevel => level >= increaseLevel).forEach(() => raiseFirstAbilityBelowCap(scores, priorities, 2));
   return scores;
 }
 
@@ -114,14 +127,22 @@ function attackFor(characterClass, level, modifiers, proficiency) {
 function spellSlotsFor(table, level) {
   if (table === 'complet') return { emplacements: FULL_CASTER_SLOTS[level - 1] };
   if (table === 'demi') return { emplacements: FULL_CASTER_SLOTS[Math.ceil(level / 2) - 1] };
+  if (table === 'tiers') return { emplacements: THIRD_CASTER_SLOTS[level - 1] };
   const [slotCount, slotLevel] = PACT_SLOTS[level - 1];
   return { pacte: { nombre: slotCount, niveau: slotLevel } };
 }
 
-function spellcastingFor(characterClass, level, modifiers, proficiency) {
-  if (!characterClass.magie) return null;
-  const modifier = modifiers[characterClass.magie.carac];
-  return Object.assign({ carac: characterClass.magie.carac, dd: 8 + proficiency + modifier, attaque: proficiency + modifier }, spellSlotsFor(characterClass.magie.table, level));
+function subclassCasterFor(className, subclassName) {
+  const rule = SUBCLASS_CASTERS[className];
+  return rule && subclassName && rule.motif.test(subclassName) ? rule : null;
+}
+
+function spellcastingFor(characterClass, level, modifiers, proficiency, subclassCaster) {
+  const magic = characterClass.magie || (subclassCaster && { carac: subclassCaster.carac, table: 'tiers' });
+  if (!magic) return null;
+  const modifier = modifiers[magic.carac];
+  const spellCounts = subclassCaster ? { mineurs: subclassCaster.sortsMineurs[level - 1], prepares: THIRD_CASTER_PREPARED_SPELLS[level - 1], liste: subclassCaster.liste || '' } : {};
+  return Object.assign({ carac: magic.carac, dd: 8 + proficiency + modifier, attaque: proficiency + modifier }, spellCounts, spellSlotsFor(magic.table, level));
 }
 
 function pickSkills(characterClass) {
@@ -154,7 +175,8 @@ function generateSheet(className, level, subclass, classFeatures) {
   const hasSubclass = !!subclass && level >= SUBCLASS_LEVEL;
   const subclassFeatures = hasSubclass ? subclass.feats : [];
   const characterClass = CLASSES.find(candidate => candidate.nom === className);
-  const scores = abilityScoresFor(characterClass, level);
+  const subclassCaster = hasSubclass ? subclassCasterFor(className, subclass.nom) : null;
+  const scores = abilityScoresFor(prioritiesFor(characterClass, subclassCaster), level);
   const modifiers = Object.fromEntries(ABILITY_KEYS.map(ability => [ability, abilityModifier(scores[ability])]));
   const proficiency = proficiencyBonus(level);
   const skills = pickSkills(characterClass);
@@ -165,7 +187,7 @@ function generateSheet(className, level, subclass, classFeatures) {
     perception: 10 + modifiers.sag + (skills.includes('Perception') ? proficiency : 0),
     sauvegardes: characterClass.sauvegardes, competences: skills,
     attaque: attackFor(characterClass, level, modifiers, proficiency),
-    magie: spellcastingFor(characterClass, level, modifiers, proficiency),
+    magie: spellcastingFor(characterClass, level, modifiers, proficiency, subclassCaster),
     sousclasse: hasSubclass ? subclass.nom : '',
     capacites: featuresUpTo(classFeatures, level, false).concat(featuresUpTo(subclassFeatures, level, true)),
     ressources: resourcesFrom((classFeatures || []).concat(subclassFeatures), level, modifiers).concat(hasSubclass ? resourcesFrom(subclass.fx ? [{ fx: subclass.fx }] : [], level, modifiers) : [])
@@ -198,7 +220,8 @@ function spellSlotsText(magic) {
 
 function spellcastingHtml(magic) {
   if (!magic) return '';
-  return `<p><b>Sorts</b> (${ABILITY_SHORT_NAMES[magic.carac]}) DD ${magic.dd}, attaque ${signed(magic.attaque)}</p><p><b>Emplacements</b><br>${spellSlotsText(magic)}</p>`;
+  const counts = magic.prepares ? ` · ${magic.mineurs} sorts mineurs, ${magic.prepares} sorts préparés${magic.liste ? ' (liste du ' + magic.liste + ')' : ''}` : '';
+  return `<p><b>Sorts</b> (${ABILITY_SHORT_NAMES[magic.carac]}) DD ${magic.dd}, attaque ${signed(magic.attaque)}${counts}</p><p><b>Emplacements</b><br>${spellSlotsText(magic)}</p>`;
 }
 
 function featureDescriptionHtml(description) {
