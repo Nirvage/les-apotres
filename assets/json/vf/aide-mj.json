@@ -88,22 +88,6 @@
   ]
  },
  {
-  "id":"sorts",
-  "t":"Sorts lancés contre paiement",
-  "k":"#7a4fc4",
-  "note":"Prix pour un lanceur de sorts dans une ville (temple, mage). Les composantes coûteuses s’ajoutent au prix. Au-delà du niveau 5, il faut trouver le bon lanceur et souvent lui rendre un service.",
-  "cols":["Niveau du sort","Prix"],
-  "rows":[
-   {"n":"Tour de magie","p":"30 po"},
-   {"n":"Niveau 1","p":"50 po","d":"Soins, Bénédiction, Identification…"},
-   {"n":"Niveau 2","p":"200 po","d":"Restauration partielle…"},
-   {"n":"Niveau 3","p":"300 po","d":"Délivrance des malédictions, Retour à la vie (+ 300 po de diamant)"},
-   {"n":"Niveaux 4 et 5","p":"2 000 po","d":"Rappel à la vie (+ 500 po de diamant)…"},
-   {"n":"Niveaux 6 à 8","p":"20 000 po","d":"Rare"},
-   {"n":"Niveau 9","p":"100 000 po","d":"Exceptionnel"}
-  ]
- },
- {
   "id":"commerce",
   "t":"Acheter et revendre",
   "k":"#2f6fd0",
