@@ -54,8 +54,7 @@ function downloadJsonFile(fileName, data) {
 }
 
 function isGameMasterActive() {
-  const character = window.Persos && Persos.current();
-  return !!character && character.nom.trim().toLowerCase() === 'mj';
+  return !!window.Persos && Persos.isGameMaster();
 }
 
 function cryptoRandomBelow(limit) {

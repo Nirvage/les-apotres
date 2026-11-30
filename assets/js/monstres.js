@@ -10,7 +10,6 @@ const ABILITY_LABELS = ['FOR', 'DEX', 'CON', 'INT', 'SAG', 'CHA'];
 const ABILITY_KEYS = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
 const FRACTIONAL_CHALLENGE_LABELS = { 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' };
 const COMBAT_QUEUE_STORAGE_KEY = 'dnd_combat_ajout_v1';
-const GAME_MASTER_NAME = 'mj';
 const XP_BUDGET_BY_LEVEL = [null, [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100],
   [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800], [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000]];
 
@@ -162,10 +161,6 @@ function saveParty(members) {
   return true;
 }
 
-function isGameMasterName(name) {
-  return String(name).trim().toLowerCase() === GAME_MASTER_NAME;
-}
-
 const numberOrNull = value => typeof value === 'number' && !isNaN(value) ? value : null;
 
 function memberAbilityScores(member) {
@@ -198,8 +193,7 @@ function players() {
 }
 
 function activeCharacterIsGameMaster() {
-  const character = window.Persos && Persos.current();
-  return !!character && isGameMasterName(character.nom);
+  return !!window.Persos && Persos.isGameMaster();
 }
 
 function sendToCombatTracker(monsters) {

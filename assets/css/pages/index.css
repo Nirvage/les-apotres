@@ -51,3 +51,7 @@ footer p{margin:0}
 .install:hover,.install:focus-visible{background:#ffffff14;outline:2px solid var(--gold)}
 .install[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
+.mode-mj{margin-top:12px;padding:8px 18px;border:1px solid #ffffff88;border-radius:999px;background:transparent;color:#fff;font-weight:600;cursor:pointer}
+.mode-mj:hover{background:#ffffff1f}
+.mode-mj[aria-pressed=true]{background:#fff;color:#1d2150}
+.joueuronly[hidden]{display:none}

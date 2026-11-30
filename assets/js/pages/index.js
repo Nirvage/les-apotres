@@ -23,9 +23,20 @@ function characterChip(character) {
 function renderCharacterChips() {
   $('#chips').innerHTML = '';
   Persos.list().forEach(character => $('#chips').appendChild(characterChip(character)));
-  const active = activeCharacterSummary();
-  const isGameMaster = !!active && active.nom.trim().toLowerCase() === 'mj';
-  document.querySelectorAll('.mjonly').forEach(card => { card.hidden = !isGameMaster; });
+  renderGameMasterMode();
+}
+
+function renderGameMasterMode() {
+  const isGameMasterMode = Persos.gameMasterMode();
+  $$('.mjonly').forEach(element => { element.hidden = !isGameMasterMode; });
+  $$('.joueuronly').forEach(element => { element.hidden = isGameMasterMode; });
+  $('#bModeMj').textContent = isGameMasterMode ? 'Quitter le mode MJ' : 'Passer en mode MJ';
+  $('#bModeMj').setAttribute('aria-pressed', String(isGameMasterMode));
+}
+
+function toggleGameMasterMode() {
+  Persos.setGameMasterMode(!Persos.gameMasterMode());
+  renderGameMasterMode();
 }
 
 function createCharacter() {
@@ -315,6 +326,7 @@ async function printWholeCharacter() {
 
 renderCharacterChips();
 $('#bNew').onclick = createCharacter;
+$('#bModeMj').onclick = toggleGameMasterMode;
 $('#bDel').onclick = deleteActiveCharacter;
 $('#bExp').onclick = exportActiveCharacter;
 $('#bImp').onclick = () => $('#file').click();

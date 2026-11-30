@@ -4,6 +4,7 @@
 const STORAGE_KEY = 'dnd_persos_v1';
 const LEGACY_STORAGE_KEYS_BY_PART = { fiche: ['fiche_dnd_v2', 'fiche_dnd_v1'], grimoire: ['grimoire_dnd_v1'] };
 const GAME_MASTER_CHARACTER_NAME = 'mj';
+const GAME_MASTER_MODE_KEY = 'dnd_mode_mj_v1';
 const CUSTOM_CREATIONS_KEY = 'dnd_perso_custom_v1';
 const CUSTOM_CREATION_KINDS = ['objets', 'equipement', 'dons'];
 const CHARACTER_PARTS = ['fiche', 'grimoire', 'objets', 'equipement', 'familiers', 'cartes', 'histoire'];
@@ -69,8 +70,52 @@ function readStoreFromStorage() {
   return store && store.persos && Array.isArray(store.ordre) && store.ordre.length ? store : null;
 }
 
+function isGameMasterModeOn() {
+  try { return localStorage.getItem(GAME_MASTER_MODE_KEY) === '1'; } catch (error) { return false; }
+}
+
+function setGameMasterMode(enabled) {
+  try {
+    if (enabled) localStorage.setItem(GAME_MASTER_MODE_KEY, '1');
+    else localStorage.removeItem(GAME_MASTER_MODE_KEY);
+  } catch (error) {}
+}
+
+function isNamedGameMaster(character) {
+  return !!character && String(character.nom || '').trim().toLowerCase() === GAME_MASTER_CHARACTER_NAME;
+}
+
+function moveGameMasterOutOfPlayerList(store) {
+  const gameMasterId = store.ordre.find(characterId => isNamedGameMaster(store.persos[characterId]));
+  if (!gameMasterId || store.mj) return store;
+  store.mj = gameMasterId;
+  store.ordre = store.ordre.filter(characterId => characterId !== gameMasterId);
+  if (!store.ordre.length) {
+    const replacement = blankCharacter('Personnage 1');
+    store.persos[replacement.id] = replacement;
+    store.ordre.push(replacement.id);
+  }
+  if (store.actif === gameMasterId) {
+    store.actif = store.ordre[0];
+    setGameMasterMode(true);
+  }
+  saveStore(store);
+  return store;
+}
+
 function loadStore() {
-  return readStoreFromStorage() || storeKeptInMemory || (storeKeptInMemory = newStoreWith(characterFromLegacySaves()));
+  const store = readStoreFromStorage() || storeKeptInMemory || (storeKeptInMemory = newStoreWith(characterFromLegacySaves()));
+  return moveGameMasterOutOfPlayerList(store);
+}
+
+function gameMasterCharacterOf(store) {
+  if (!store.mj || !store.persos[store.mj]) {
+    const character = blankCharacter(GAME_MASTER_CHARACTER_NAME);
+    store.persos[character.id] = character;
+    store.mj = character.id;
+    saveStore(store);
+  }
+  return store.persos[store.mj];
 }
 
 function saveStore(store) {
@@ -259,24 +304,32 @@ function bindTitleInputToCharacterName(titleInput) {
   });
 }
 
-function gameMasterCharacterId(store) {
-  return store.ordre.find(characterId => store.persos[characterId].nom.trim().toLowerCase() === GAME_MASTER_CHARACTER_NAME);
-}
-
-function characterToActivate(store, config) {
-  const gameMasterId = config.gameMaster && gameMasterCharacterId(store);
-  if (gameMasterId) return gameMasterId;
-  return store.persos[store.actif] ? store.actif : store.ordre[0];
+function initGameMasterPage(store) {
+  if (selectorContainer) selectorContainer.hidden = true;
+  if (!isGameMasterModeOn()) {
+    pageConfig.apply(null, null);
+    return;
+  }
+  const gameMaster = gameMasterCharacterOf(store);
+  currentCharacterId = gameMaster.id;
+  displayCharacterOnPage(gameMaster);
 }
 
 function initPage(config) {
   pageConfig = config;
   selectorContainer = config.mount;
-  if (config.gameMaster && selectorContainer) selectorContainer.hidden = true;
   if (config.title) bindTitleInputToCharacterName(config.title);
   const store = loadStore();
-  activateInStore(store, characterToActivate(store, config));
+  if (config.gameMaster) {
+    initGameMasterPage(store);
+    return;
+  }
+  activateInStore(store, store.persos[store.actif] ? store.actif : store.ordre[0]);
   refreshSelectorAndDisplay(store.persos[currentCharacterId]);
+}
+
+function isGameMasterActive() {
+  return isGameMasterModeOn() && !!currentCharacterId && currentCharacterId === loadStore().mj;
 }
 
 function previousNameOf(oldStoreJson, characterId) {
@@ -608,15 +661,19 @@ function characterById(characterId) {
   return loadStore().persos[characterId] || null;
 }
 
+function editedCharacterOf(store) {
+  return store.persos[currentCharacterId || store.actif];
+}
+
 function activeCharacterPart(part) {
   const store = loadStore();
-  const character = store.persos[store.actif];
+  const character = editedCharacterOf(store);
   return character && character[part] || null;
 }
 
 function editActiveCharacter(modify) {
   const store = loadStore();
-  const character = store.persos[store.actif];
+  const character = editedCharacterOf(store);
   if (!character) return false;
   modify(character);
   saveStore(store);
@@ -642,6 +699,9 @@ window.Persos = {
   renameCustom: renameCustomCreationEverywhere,
   current: () => loadStore().persos[currentCharacterId],
   byId: characterById,
+  isGameMaster: isGameMasterActive,
+  gameMasterMode: isGameMasterModeOn,
+  setGameMasterMode: setGameMasterMode,
   edit: editActiveCharacter
 };
 })();

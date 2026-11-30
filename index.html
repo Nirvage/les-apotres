@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="assets/img/icone-180.png">
 <title>Outils D&amp;D 5e</title>
 <link rel="stylesheet" href="assets/css/style.css?v=20261130a">
-<link rel="stylesheet" href="assets/css/pages/index.css?v=20261130b">
+<link rel="stylesheet" href="assets/css/pages/index.css?v=20261130m">
 <link rel="stylesheet" href="assets/css/import-photo.css?v=20261109a">
 <script src="assets/js/theme.js?v=20261022s"></script>
 <script src="assets/js/vo.js?v=20261026a"></script>
@@ -21,8 +21,9 @@
  <div class="logo" aria-hidden="true">d20</div>
  <h1>Outils D&amp;D 5e</h1>
  <p>Prépare ton personnage et ton grimoire.</p>
+ <button type="button" class="mode-mj" id="bModeMj" aria-pressed="false">Passer en mode MJ</button>
 </header>
-<section class="perso" aria-label="Mon personnage">
+<section class="perso joueuronly" aria-label="Mon personnage">
  <div class="prow"><span class="pl">Personnage</span><div class="pchips" id="chips" role="group" aria-label="Choisir un personnage"></div></div>
  <div class="prow">
   <button id="bNew">+ Nouveau personnage</button>
@@ -37,7 +38,7 @@
  <input type="file" id="file" accept="application/json,.json" hidden>
  <iframe id="pf" title="Impression" style="position:fixed;left:-9999px;top:0;width:1100px;height:900px;border:0" aria-hidden="true"></iframe>
 </section>
-<section class="grp" aria-labelledby="g1">
+<section class="grp joueuronly" aria-labelledby="g1">
  <div class="ghead"><h2 id="g1">Outils du joueur</h2><p>Tout ce qui sert à construire et suivre ton personnage.</p></div>
  <nav class="cards" aria-label="Outils du joueur">
   <a class="card" href="creation.html" style="--c:#b8860b">
@@ -97,6 +98,16 @@
   </a>
  </nav>
 </section>
+<section class="grp mjonly" aria-labelledby="g3" hidden>
+ <div class="ghead"><h2 id="g3">Outils du MJ</h2><p>Préparer et mener les parties.</p></div>
+ <nav class="cards" aria-label="Outils du MJ">
+  <a class="card mjonly" href="mj.html" style="--c:#2a3170" hidden>
+   <h3>Espace du MJ</h3>
+   <p>Tous les outils du maître du jeu réunis sur une page : suivi de combat, rencontres, butin, quêtes, boutiques, écran, calendrier, campagnes, PNJ et aide-mémoire.</p>
+   <span class="go">Ouvrir l’espace du MJ</span>
+  </a>
+ </nav>
+</section>
 <section class="grp" aria-labelledby="g2">
  <div class="ghead"><h2 id="g2">Règles et infos</h2><p>Les règles à garder sous la main et les références du jeu.</p></div>
  <nav class="cards" aria-label="Règles et infos">
@@ -132,27 +143,17 @@
   </a>
  </nav>
 </section>
-<section class="grp mjonly" aria-labelledby="g3" hidden>
- <div class="ghead"><h2 id="g3">Outils du MJ</h2><p>Préparer et mener les parties.</p></div>
- <nav class="cards" aria-label="Outils du MJ">
-  <a class="card mjonly" href="mj.html" style="--c:#2a3170" hidden>
-   <h3>Espace du MJ</h3>
-   <p>Tous les outils du maître du jeu réunis sur une page : suivi de combat, rencontres, butin, quêtes, boutiques, écran, calendrier, campagnes, PNJ et aide-mémoire.</p>
-   <span class="go">Ouvrir l’espace du MJ</span>
-  </a>
- </nav>
-</section>
 <div id="printroot" aria-hidden="true"></div>
 <footer>
  <button class="install" id="bInstall" hidden>Installer l’appli</button>
  <p>Données de sauvegarde conservées dans ton navigateur et exportables en JSON.</p>
 </footer>
-<script src="assets/js/persos.js?v=20261130a"></script>
+<script src="assets/js/persos.js?v=20261130m"></script>
 <script src="assets/js/qrcode.js"></script>
-<script src="assets/js/page-utils.js?v=20261109l"></script>
+<script src="assets/js/page-utils.js?v=20261130m"></script>
 <script src="assets/js/lecture-spatiale.js?v=20261111a"></script>
 <script src="assets/js/import-photo.js?v=20261111a"></script>
-<script src="assets/js/pages/index.js?v=20261130a"></script>
+<script src="assets/js/pages/index.js?v=20261130m"></script>
 <script src="assets/js/recherche.js?v=20261109l"></script>
 <script src="assets/js/sw-register.js?v=20261022s"></script>
 </body>
