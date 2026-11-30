@@ -4,9 +4,12 @@ const PROPOSED_NAME_COUNT = 8;
 const MIN_LEVEL = 1;
 const MAX_LEVEL = 20;
 const NEW_CHARACTER_QUERY = 'nouveau';
+const RANDOM_SUBCLASS = '?';
+const NO_SUBCLASS = '';
 
 let selectedCategory = 'classique';
 let openedCharacterId = null;
+let subclassesByClass = {};
 
 function campaignCharacters() {
   return Campagnes.current().pnjs;
@@ -50,6 +53,40 @@ function renderSheet(character) {
   if (!character.fiche) return;
   $('#classe').value = character.fiche.classe;
   $('#niveau').value = character.fiche.niveau;
+  fillSubclassSelect(character.fiche.sousclasse || NO_SUBCLASS);
+}
+
+function subclassNamesOf(className) {
+  return Object.keys(subclassesByClass[className] || {}).sort((first, second) => first.localeCompare(second, 'fr'));
+}
+
+function fillSubclassSelect(selectedName) {
+  const select = $('#sousClasse');
+  const reachesSubclassLevel = selectedSheetLevel() >= GenerateurFiche.SUBCLASS_LEVEL;
+  select.innerHTML = '';
+  select.disabled = !reachesSubclassLevel;
+  if (!reachesSubclassLevel) {
+    select.add(new Option('Dès le niveau ' + GenerateurFiche.SUBCLASS_LEVEL, NO_SUBCLASS));
+    return;
+  }
+  select.add(new Option('Au hasard', RANDOM_SUBCLASS));
+  select.add(new Option('Aucune', NO_SUBCLASS));
+  subclassNamesOf($('#classe').value).forEach(name => select.add(new Option(name, name)));
+  select.value = selectedName === undefined ? RANDOM_SUBCLASS : selectedName;
+  if (select.selectedIndex < 0) select.value = RANDOM_SUBCLASS;
+}
+
+function refreshSubclassSelect() {
+  fillSubclassSelect($('#sousClasse').disabled ? undefined : $('#sousClasse').value);
+}
+
+function chosenSubclass() {
+  const className = $('#classe').value;
+  const names = subclassNamesOf(className);
+  const choice = $('#sousClasse').value;
+  if ($('#sousClasse').disabled || choice === NO_SUBCLASS || !names.length) return null;
+  const name = choice === RANDOM_SUBCLASS ? randomItem(names) : choice;
+  return Object.assign({ nom: name }, subclassesByClass[className][name]);
 }
 
 function renderEditor() {
@@ -132,7 +169,7 @@ function selectedSheetLevel() {
 function generateSheetForOpenedCharacter() {
   const character = openedCharacter();
   if (!character) return;
-  character.fiche = GenerateurFiche.generate($('#classe').value, selectedSheetLevel());
+  character.fiche = GenerateurFiche.generate($('#classe').value, selectedSheetLevel(), chosenSubclass());
   saveAndRefreshList();
   renderSheet(character);
 }
@@ -243,7 +280,18 @@ async function loadNameGenerator() {
   }
 }
 
+async function loadSubclasses() {
+  try {
+    subclassesByClass = await fetchJson('assets/json/vf/sousclasses.json');
+  } catch (error) {
+    subclassesByClass = {};
+  }
+  refreshSubclassSelect();
+  renderEditor();
+}
+
 GenerateurFiche.classes().forEach(className => $('#classe').add(new Option(className, className)));
+fillSubclassSelect();
 Persos.init({ gameMaster: true, part: Campagnes.PART, mount: $('#persos'), msg: showMessage, collect: Campagnes.payload, apply: applySavedCampaigns, onName: renderPage });
 $('#liste').addEventListener('click', handleListClick);
 $('#nom').addEventListener('input', event => updateOpenedField('nom', event.target.value));
@@ -252,6 +300,8 @@ $('#actions').addEventListener('input', event => updateOpenedField('actions', ev
 $('#fichierImage').addEventListener('change', setPortraitFromFile);
 $('#bSansImage').addEventListener('click', removePortrait);
 $('#bFiche').addEventListener('click', generateSheetForOpenedCharacter);
+$('#classe').addEventListener('change', () => fillSubclassSelect());
+$('#niveau').addEventListener('input', refreshSubclassSelect);
 $('#bSuppr').addEventListener('click', deleteOpenedCharacter);
 $('.seg').addEventListener('click', selectCategory);
 $('#genRace').addEventListener('change', describeGeneratorRace);
@@ -260,3 +310,4 @@ $('#noms').addEventListener('click', chooseProposedName);
 if (isGameMasterActive()) openRequestedCharacter();
 renderPage();
 loadNameGenerator();
+loadSubclasses();

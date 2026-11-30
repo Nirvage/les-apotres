@@ -5,6 +5,7 @@ const ABILITY_INCREASE_LEVELS = [4, 8, 12, 16];
 const ABILITY_CAP = 20;
 const BACKGROUND_BONUSES = [2, 1];
 const EXTRA_ATTACK_LEVELS = [5];
+const SUBCLASS_LEVEL = 3;
 const FULL_CASTER_SLOTS = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
 const PACT_SLOTS = [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]];
 const RAGES_BY_LEVEL = [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6];
@@ -136,7 +137,11 @@ function featuresFor(characterClass, level) {
   return features ? features(level).filter(Boolean) : [];
 }
 
-function generateSheet(className, level) {
+function subclassFeaturesFor(subclass, level) {
+  return subclass.feats.filter(feature => feature.niv <= level).map(feature => ({ niv: feature.niv, nom: feature.nom, desc: feature.desc }));
+}
+
+function generateSheet(className, level, subclass) {
   const characterClass = CLASSES.find(candidate => candidate.nom === className);
   const scores = abilityScoresFor(characterClass, level);
   const modifiers = Object.fromEntries(ABILITY_KEYS.map(ability => [ability, abilityModifier(scores[ability])]));
@@ -150,7 +155,9 @@ function generateSheet(className, level) {
     sauvegardes: characterClass.sauvegardes, competences: skills,
     attaque: attackFor(characterClass, level, modifiers, proficiency),
     magie: spellcastingFor(characterClass, level, modifiers, proficiency),
-    aptitudes: featuresFor(characterClass, level)
+    aptitudes: featuresFor(characterClass, level),
+    sousclasse: subclass && level >= SUBCLASS_LEVEL ? subclass.nom : '',
+    aptitudesSousClasse: subclass && level >= SUBCLASS_LEVEL ? subclassFeaturesFor(subclass, level) : []
   };
 }
 
@@ -183,23 +190,42 @@ function spellcastingHtml(magic) {
   return `<p><b>Sorts</b> (${ABILITY_SHORT_NAMES[magic.carac]}) DD ${magic.dd}, attaque ${signed(magic.attaque)}</p><p><b>Emplacements</b><br>${spellSlotsText(magic)}</p>`;
 }
 
+function featureDescriptionHtml(description) {
+  return escapeHtml(description).replace(/ ?; (?=niv\. \d)/g, '<br>').replace(/ : (?=niv\. \d)/, ' :<br>');
+}
+
+function subclassFeatureHtml(feature) {
+  return `<details class="fp-apt"><summary><b>${escapeHtml(feature.nom)}</b> <small>niv. ${feature.niv}</small></summary><p>${featureDescriptionHtml(feature.desc)}</p></details>`;
+}
+
+function subclassFeaturesHtml(sheet) {
+  const features = sheet.aptitudesSousClasse || [];
+  if (!features.length) return '';
+  return `<p><b>Aptitudes de sous-classe</b> (${escapeHtml(sheet.sousclasse)})</p>${features.map(subclassFeatureHtml).join('')}`;
+}
+
+function sheetTitle(sheet) {
+  return escapeHtml(sheet.classe) + (sheet.sousclasse ? ' (' + escapeHtml(sheet.sousclasse) + ')' : '') + ' niveau ' + sheet.niveau;
+}
+
 function sheetHtml(sheet) {
   if (!sheet) return '';
   const features = sheet.aptitudes.length ? `<p><b>Aptitudes</b> ${sheet.aptitudes.map(escapeHtml).join(' ; ')}</p>` : '';
   return `<div class="fp">
-<p class="fp-tete">${escapeHtml(sheet.classe)} niveau ${sheet.niveau}</p>
+<p class="fp-tete">${sheetTitle(sheet)}</p>
 <p><b>CA</b> ${sheet.ca.valeur} (${escapeHtml(sheet.ca.detail)}) · <b>PV</b> ${sheet.pv} (dés de vie ${sheet.niveau}${sheet.de}) · <b>Initiative</b> ${signed(sheet.init)}</p>
 ${abilityTableHtml(sheet)}
 <p><b>Maîtrise</b> ${signed(sheet.maitrise)} · <b>Perception passive</b> ${sheet.perception}</p>
 <p><b>Sauvegardes</b> ${savingThrowsHtml(sheet)}</p>
 <p><b>Compétences</b> ${skillsHtml(sheet)}</p>
 <p><b>Attaque</b> ${attackHtml(sheet.attaque)}</p>
-${spellcastingHtml(sheet.magie)}${features}</div>`;
+${spellcastingHtml(sheet.magie)}${features}${subclassFeaturesHtml(sheet)}</div>`;
 }
 
 window.GenerateurFiche = {
   classes: () => CLASSES.map(characterClass => characterClass.nom),
   generate: generateSheet,
+  SUBCLASS_LEVEL,
   html: sheetHtml
 };
 })();

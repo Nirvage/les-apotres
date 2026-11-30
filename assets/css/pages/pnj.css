@@ -62,3 +62,9 @@
  .fp-car{grid-template-columns:repeat(3,1fr)}
  .pnj-liste{grid-template-columns:minmax(0,1fr)}
 }
+.fgen{grid-template-columns:2fr 1fr 2fr auto}
+.fp-apt{margin:4px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.fp-apt summary{padding:5px 9px;cursor:pointer}
+.fp-apt summary small{color:var(--soft);font-size:11.5px}
+.fp-apt p{margin:0;padding:0 10px 8px;font-size:13.5px}
+@media screen and (max-width:700px){.fgen{grid-template-columns:1fr}}
